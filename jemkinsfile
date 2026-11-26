@@ -1,0 +1,189 @@
+#!groovy
+// Replace with the same approved shared library used by the existing pipeline.
+@Library('YOUR_APPROVED_SHARED_LIBRARY') _
+
+// Only fixed, platform-owned commands may be passed to this helper.
+def track(String command) {
+    withCredentials([string(credentialsId: env.MIGRATION_DB_CREDENTIALS_ID,
+                            variable: 'MIGRATION_DB_DSN')]) {
+        sh(label: "Migration tracker: ${command}", script: """#!/bin/sh
+set -eu
+set +x
+"\$WORKSPACE/.venv/bin/python" "\$WORKSPACE/platform/ci/migration_tracker.py" ${command}
+""")
+    }
+}
+
+pipeline {
+    agent {
+        kubernetes {
+            defaultContainer 'ubn24-aws-utils'
+            yaml buildpack(
+                pack(name: 'ubn24-aws-utils', version: 'stable'),
+                platform: 'linux/arm64'
+            )
+        }
+    }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '10'))
+        ansiColor('xterm')
+        timestamps()
+        timeout(time: 90, unit: 'MINUTES')
+    }
+    environment {
+        MIGRATION_DB_CREDENTIALS_ID = 'migration-postgres-dsn'
+        GIT_TOOL_NAME = 'Default'
+        // APP_ID, APP_REPO_URL, APP_REF and APP_GIT_CREDENTIALS_ID
+        // must be supplied by trusted platform-managed job configuration.
+    }
+    stages {
+        stage('Initialize request') {
+            steps {
+                script {
+                    env.MIGRATION_STAGE = 'INITIALIZE'
+                    if (!env.APP_ID || !(env.APP_ID ==~ /(?i)AP[0-9]+/)) {
+                        error('Missing or invalid APP_ID in platform job configuration')
+                    }
+                    if (!env.APP_REPO_URL || !env.APP_REF || !env.APP_GIT_CREDENTIALS_ID) {
+                        error('Application SCM configuration is incomplete')
+                    }
+                    env.REQUEST_ID = sh(returnStdout: true, script:
+                        "python3 -c 'import uuid; print(uuid.uuid4())'").trim()
+                    env.RESULT_BRANCH = "migration/${env.APP_ID}/${env.REQUEST_ID}"
+                    currentBuild.description = "${env.APP_ID} | ${env.REQUEST_ID}"
+                    echo "Migration request: ${env.REQUEST_ID}"
+                }
+            }
+        }
+        stage('Checkout migration utility') {
+            steps {
+                script { env.MIGRATION_STAGE = 'PLATFORM_CHECKOUT' }
+                dir('platform') {
+                    // The job's Pipeline SCM must point to the platform repo.
+                    checkout scm
+                }
+                sh '''#!/bin/sh
+                    set -eu
+                    python3 -m venv "$WORKSPACE/.venv"
+                    "$WORKSPACE/.venv/bin/python" -m pip install -r platform/ci/requirements.txt
+                    # Install the migration utility's own approved dependencies here, if required.
+                '''
+                script {
+                    env.PLATFORM_COMMIT = sh(returnStdout: true, script:
+                        'git -C platform rev-parse HEAD').trim()
+                    track('init')
+                }
+            }
+        }
+        stage('Checkout application repository') {
+            steps {
+                script { env.MIGRATION_STAGE = 'APPLICATION_CHECKOUT' }
+                dir('application') {
+                    checkout changelog: false, poll: false, scm: scmGit(
+                        branches: [[name: env.APP_REF]],
+                        userRemoteConfigs: [[url: env.APP_REPO_URL,
+                                             credentialsId: env.APP_GIT_CREDENTIALS_ID]])
+                }
+                script {
+                    env.SOURCE_COMMIT = sh(returnStdout: true, script:
+                        'git -C application rev-parse HEAD').trim()
+                    track('source')
+                }
+            }
+        }
+        stage('Identify and register JIL files') {
+            steps {
+                script {
+                    env.MIGRATION_STAGE = 'DISCOVERY'
+                    track('discover')
+                    env.HAS_JILS = sh(returnStdout: true, script:
+                        'cat migration-work/has_jils').trim()
+                }
+            }
+        }
+        stage('Convert JIL to DAG') {
+            when { expression { env.HAS_JILS == 'yes' } }
+            steps {
+                script {
+                    env.MIGRATION_STAGE = 'CONVERSION'
+                    track('convert')
+                }
+            }
+        }
+        stage('Validate generated DAGs') {
+            when { expression { env.HAS_JILS == 'yes' } }
+            steps {
+                script {
+                    env.MIGRATION_STAGE = 'VALIDATION'
+                    track('validate')
+                }
+            }
+        }
+        stage('Prepare generated files') {
+            when { expression { env.HAS_JILS == 'yes' } }
+            steps {
+                script {
+                    env.MIGRATION_STAGE = 'PREPARE_PUBLISH'
+                    track('prepare')
+                    env.HAS_CHANGES = sh(returnStdout: true, script:
+                        'cat migration-work/has_changes').trim()
+                    if (env.HAS_CHANGES == 'no') { track('no-changes') }
+                }
+            }
+        }
+        stage('Push migration branch') {
+            when { expression { env.HAS_JILS == 'yes' && env.HAS_CHANGES == 'yes' } }
+            steps {
+                script {
+                    env.MIGRATION_STAGE = 'PUBLISH'
+                    dir('application') {
+                        sh '''#!/bin/sh
+                            set -eu
+                            git switch -c "$RESULT_BRANCH"
+                            git -c core.hooksPath=/dev/null \\
+                                -c user.name='Airflow Migration Platform' \\
+                                -c user.email='airflow-migration@example.invalid' \\
+                                commit -m "AutoSys migration $REQUEST_ID"
+                        '''
+                    }
+                    env.OUTPUT_COMMIT = sh(returnStdout: true, script:
+                        'git -C application rev-parse HEAD').trim()
+                    track('publishing')
+                    withCredentials([gitUsernamePassword(credentialsId: env.APP_GIT_CREDENTIALS_ID,
+                                                         gitToolName: env.GIT_TOOL_NAME)]) {
+                        dir('application') {
+                            sh '''#!/bin/sh
+                                set -eu
+                                set +x
+                                git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/$RESULT_BRANCH"
+                            '''
+                        }
+                    }
+                    track('published')
+                    echo "Published branch: ${env.RESULT_BRANCH}"
+                }
+            }
+        }
+    }
+    post {
+        unsuccessful {
+            script {
+                if (env.REQUEST_ID && fileExists('.venv/bin/python') &&
+                    fileExists('platform/ci/migration_tracker.py')) {
+                    try {
+                        env.FINAL_BUILD_RESULT = currentBuild.currentResult
+                        track('finish-failure')
+                    } catch (err) {
+                        echo 'Could not update migration DB; reconcile using request ID and build URL.'
+                    }
+                }
+            }
+        }
+        always {
+            echo "Request: ${env.REQUEST_ID ?: 'not generated'} | Result: ${currentBuild.currentResult}"
+            archiveArtifacts artifacts: 'migration-work/summary.json', allowEmptyArchive: true
+        }
+    }
+}
