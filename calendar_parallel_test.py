@@ -156,6 +156,9 @@ def probe(dag_index: int, **context):
         "calendar_fetch_total_sec": fetch["total_fetch_sec"],
         "calendar_error": fetch["error"],
         "duration_sec": round((finished - started).total_seconds(), 2),
+        # total time for this DAG: DAG run start -> task finished
+        "total_sec": None if scheduled_for is None
+        else round((finished - scheduled_for).total_seconds(), 2),
     }
 
 
@@ -184,39 +187,55 @@ for i in range(1, NUM_DAGS + 1):
 # In "now" mode every test run has the same, predictable run_id, because the
 # @once run is dated START_DATE. The summary DAG also runs @once on deploy,
 # waits for the 10 runs to finish, then pulls each one's results.
-SUMMARY_WAIT_SECONDS = SLEEP_SECONDS + 180   # pod start (~30s) + hold + margin
+SUMMARY_MAX_WAIT_SECONDS = 600      # give up after 10 min
+SUMMARY_POLL_SECONDS = 10           # check for results every 10 s
+FRESH_WINDOW_SECONDS = 300          # ignore results older than this (e.g. from a cleared/old run)
 DEFAULT_TARGET_RUN_ID = f"scheduled__{START_DATE.isoformat()}"
 
 
-def summarize(**context):
-    from airflow.sdk import Param  # noqa: F401  (keeps import errors visible early)
-
-    run_id = context["params"].get("target_run_id") or DEFAULT_TARGET_RUN_ID
-    wait = int(context["params"].get("wait_seconds", SUMMARY_WAIT_SECONDS))
-    log.info(f"[CAL-SUMMARY] waiting {wait}s for the {NUM_DAGS} test runs to finish ...")
-    time.sleep(wait)
-
-    ti = context["ti"]
-    rows, missing = [], []
+def _collect(ti, run_id, not_before):
+    """Return {dag_id: result} for test DAGs that have a fresh result."""
+    found = {}
     for i in range(1, NUM_DAGS + 1):
         dag_id = f"{DAG_PREFIX}_{i:02d}"
-        res = ti.xcom_pull(dag_id=dag_id, task_ids="probe", key="return_value", run_id=run_id)
-        if res:
-            rows.append((dag_id, res))
-        else:
-            missing.append(dag_id)
+        try:
+            res = ti.xcom_pull(dag_id=dag_id, task_ids="probe", key="return_value", run_id=run_id)
+        except Exception as exc:  # keep polling; report at the end
+            log.info(f"[CAL-SUMMARY] could not read {dag_id}: {exc!r}")
+            res = None
+        if res and res.get("started_utc"):
+            if datetime.fromisoformat(res["started_utc"]) >= not_before:
+                found[dag_id] = res
+    return found
 
-    header = (f"{'dag_id':<34} {'started_utc':<30} {'finished_utc':<30} "
-              f"{'start_lag_s':>11} {'db_fetch_s':>10} {'run_s':>7} error")
-    lines = [header, "-" * len(header)]
-    for dag_id, r in rows:
-        lines.append(
-            f"{dag_id:<34} {str(r.get('started_utc')):<30} {str(r.get('finished_utc')):<30} "
-            f"{str(r.get('start_lag_sec')):>11} {str(r.get('calendar_fetch_total_sec')):>10} "
-            f"{str(r.get('duration_sec')):>7} {r.get('calendar_error') or ''}"
-        )
-    for dag_id in missing:
-        lines.append(f"{dag_id:<34} NOT FINISHED / NO RESULT (run_id={run_id})")
+
+def _total(r):
+    if r.get("total_sec") is not None:
+        return r["total_sec"]
+    if r.get("start_lag_sec") is not None and r.get("duration_sec") is not None:
+        return round(r["start_lag_sec"] + r["duration_sec"], 2)
+    return None
+
+
+def summarize(**context):
+    run_id = context["params"].get("target_run_id") or DEFAULT_TARGET_RUN_ID
+    max_wait = int(context["params"].get("max_wait_seconds", SUMMARY_MAX_WAIT_SECONDS))
+    ti = context["ti"]
+    t_start = datetime.now(timezone.utc)
+    not_before = t_start - timedelta(seconds=FRESH_WINDOW_SECONDS)
+
+    # Poll until all 10 have reported (finishes right after the last one).
+    while True:
+        found = _collect(ti, run_id, not_before)
+        waited = (datetime.now(timezone.utc) - t_start).total_seconds()
+        log.info(f"[CAL-SUMMARY] {len(found)}/{NUM_DAGS} DAGs finished (waited {int(waited)}s)")
+        if len(found) == NUM_DAGS or waited >= max_wait:
+            break
+        time.sleep(SUMMARY_POLL_SECONDS)
+
+    all_ids = [f"{DAG_PREFIX}_{i:02d}" for i in range(1, NUM_DAGS + 1)]
+    rows = [(d, found[d]) for d in all_ids if d in found]
+    missing = [d for d in all_ids if d not in found]
 
     summary = {"run_id": run_id, "dags_reported": len(rows), "dags_missing": missing}
     if rows:
@@ -225,70 +244,61 @@ def summarize(**context):
         fetch = [r["calendar_fetch_total_sec"] for _, r in rows
                  if r.get("calendar_fetch_total_sec") is not None]
         lags = [r["start_lag_sec"] for _, r in rows if r.get("start_lag_sec") is not None]
+        totals = [t for t in (_total(r) for _, r in rows) if t is not None]
         summary.update({
             "first_start_utc": min(starts).isoformat(timespec="milliseconds"),
             "last_start_utc": max(starts).isoformat(timespec="milliseconds"),
             "start_spread_sec": round((max(starts) - min(starts)).total_seconds(), 2),
             # all ran together if the last one started before the first one ended
             "all_overlapped": bool(ends) and max(starts) < min(ends),
-            "db_fetch_min_sec": min(fetch) if fetch else None,
-            "db_fetch_max_sec": max(fetch) if fetch else None,
+            "db_fetch_min_sec": round(min(fetch), 3) if fetch else None,
+            "db_fetch_max_sec": round(max(fetch), 3) if fetch else None,
             "db_fetch_avg_sec": round(sum(fetch) / len(fetch), 3) if fetch else None,
             "start_lag_avg_sec": round(sum(lags) / len(lags), 2) if lags else None,
+            "total_min_sec": min(totals) if totals else None,
+            "total_avg_sec": round(sum(totals) / len(totals), 2) if totals else None,
+            "total_max_sec": max(totals) if totals else None,
             "fetch_errors": sum(1 for _, r in rows if r.get("calendar_error")),
         })
 
+    # ---- plain (not highlighted) details ----
+    header = (f"{'dag_id':<34} {'started_utc':<30} {'finished_utc':<30} "
+              f"{'start_lag_s':>11} {'run_s':>7} {'total_s':>8}")
+    lines = [header, "-" * len(header)]
+    for dag_id, r in rows:
+        lines.append(
+            f"{dag_id:<34} {str(r.get('started_utc')):<30} {str(r.get('finished_utc')):<30} "
+            f"{str(r.get('start_lag_sec')):>11} {str(r.get('duration_sec')):>7} {str(_total(r)):>8}"
+        )
+    for dag_id in missing:
+        lines.append(f"{dag_id:<34} NOT FINISHED / NO RESULT (run_id={run_id})")
     lines.append("")
     for k, v in summary.items():
-        lines.append(f"{k:<20} {v}")
+        if not k.startswith("db_fetch"):
+            lines.append(f"{k:<20} {v}")
+    log.info("[CAL-SUMMARY] details\n" + "\n".join(lines))
 
-    # ---- coloured banner: the log viewer colours WARNING yellow and ERROR red ----
-    passed = (
-        not missing
-        and summary.get("all_overlapped") is True
-        and summary.get("fetch_errors", 0) == 0
-    )
-    status = "PASS" if passed else "CHECK"
-    emit = log.warning if passed else log.error
-    bar = "█" * 90
-    banner = [
-        bar,
-        f"██   CALENDAR PARALLEL TEST {TEST_ID.upper()}  ->  {status}",
-        f"██   DAGs reported: {len(rows)}/{NUM_DAGS}   all ran together: {summary.get('all_overlapped')}"
-        f"   start spread: {summary.get('start_spread_sec')} s",
-        f"██   DB fetch  min/avg/max: {summary.get('db_fetch_min_sec')} / "
-        f"{summary.get('db_fetch_avg_sec')} / {summary.get('db_fetch_max_sec')} s"
-        f"   fetch errors: {summary.get('fetch_errors')}",
-        f"██   calendar: {RUN_CALENDAR} excluding {EXCLUDE_CALENDAR}",
-        bar,
-    ]
-    for line in banner:          # one line per record so every line gets the colour
-        emit(line)
-
-    # ---- DB FETCH TIME block: highlighted, one line per DAG, in milliseconds ----
+    # ---- the ONLY highlighted part: DB fetch time (yellow; red line = failed) ----
     def to_ms(v):
         return "n/a" if v is None else f"{round(v * 1000)} ms"
 
-    log.warning("▓" * 70)
-    log.warning("▓▓  DB FETCH TIME (calendar load from DB, per DAG, all running in parallel)")
-    log.warning("▓" * 70)
+    bar = "█" * 70
+    log.warning(bar)
+    log.warning(f"██  DB FETCH TIME  -  {RUN_CALENDAR} excluding {EXCLUDE_CALENDAR}")
+    log.warning(f"██  {len(rows)}/{NUM_DAGS} DAGs fetched in parallel")
+    log.warning(bar)
     for dag_id, r in rows:
         if r.get("calendar_error"):
-            log.error(f"▓▓  {dag_id:<34}  FAILED: {r['calendar_error']}")
+            log.error(f"██  {dag_id:<34}  FAILED: {r['calendar_error']}")
         else:
-            log.warning(f"▓▓  {dag_id:<34}  {to_ms(r.get('calendar_fetch_total_sec')):>8}")
+            log.warning(f"██  {dag_id:<34}  {to_ms(r.get('calendar_fetch_total_sec')):>8}")
     for dag_id in missing:
-        log.error(f"▓▓  {dag_id:<34}  no result")
-    log.warning("▓" * 70)
-    log.warning(f"▓▓  MIN {to_ms(summary.get('db_fetch_min_sec'))}   "
-                f"AVG {to_ms(summary.get('db_fetch_avg_sec'))}   "
+        log.error(f"██  {dag_id:<34}  no result")
+    log.warning(bar)
+    log.warning(f"██  MIN {to_ms(summary.get('db_fetch_min_sec'))}    "
+                f"AVG {to_ms(summary.get('db_fetch_avg_sec'))}    "
                 f"MAX {to_ms(summary.get('db_fetch_max_sec'))}")
-    log.warning("▓" * 70)
-
-    log.info("[CAL-SUMMARY] details\n" + "\n".join(lines))
-
-    for line in banner:          # repeat at the bottom so it's visible either way
-        emit(line)
+    log.warning(bar)
     return summary
 
 
@@ -307,7 +317,7 @@ if RUN_MODE == "now":
         params={
             # Re-trigger manually with other values if needed.
             "target_run_id": Param(DEFAULT_TARGET_RUN_ID, type="string"),
-            "wait_seconds": Param(SUMMARY_WAIT_SECONDS, type="integer", minimum=0),
+            "max_wait_seconds": Param(SUMMARY_MAX_WAIT_SECONDS, type="integer", minimum=0),
         },
         default_args={"retries": 0, "execution_timeout": timedelta(minutes=15)},
     ) as summary_dag:
