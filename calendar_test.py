@@ -25,7 +25,17 @@ RUN_CALENDAR = "MY_RUN_CALENDAR"          # <- your run calendar name
 EXCLUDE_CALENDAR = "MY_EXCLUDE_CALENDAR"  # <- your exclude calendar name (or None)
 NUM_DAGS = 10
 SLEEP_SECONDS = 60                        # long enough to see overlap
-START_DATE = datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+# Run-on-deploy settings:
+# - DAG_PREFIX: change it (e.g. _v2, _v3) for each new test so Airflow sees brand-new
+#   DAGs; is_paused_upon_creation only applies to DAGs it has never seen before.
+# - START_DATE: set it just BEFORE the most recent past date in RUN_CALENDAR.
+#   With CATCHUP=True the scheduler then creates exactly that one missed run
+#   right after deploy, computed by your calendar.
+#   Too far back = one run per missed calendar date for each of the 10 DAGs.
+DAG_PREFIX = "calendar_parallel_test_v2"
+START_DATE = datetime(2026, 12, 6, tzinfo=timezone.utc)
+CATCHUP = True
 # -----------------------------------------------
 
 
@@ -65,12 +75,13 @@ def probe(dag_index: int, **context):
 
 
 for i in range(1, NUM_DAGS + 1):
-    dag_id = f"calendar_parallel_test_{i:02d}"
+    dag_id = f"{DAG_PREFIX}_{i:02d}"
     with DAG(
         dag_id=dag_id,
         schedule=make_timetable(),
         start_date=START_DATE,
-        catchup=False,               # avoid a backfill storm on first unpause
+        catchup=CATCHUP,             # True + recent START_DATE = run right after deploy
+        is_paused_upon_creation=False,  # start unpaused, no manual unpause needed
         max_active_runs=1,
         tags=["calendar-test", f"run:{RUN_CALENDAR}", f"excl:{EXCLUDE_CALENDAR}"],
         default_args={"retries": 0, "execution_timeout": timedelta(minutes=10)},
