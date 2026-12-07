@@ -12,8 +12,13 @@ Quick dry-run of the calendar (no scheduler needed):
     python calendar_parallel_test.py
 """
 from datetime import datetime, timedelta, timezone
+import logging
 import socket
 import time
+
+# Log through the task logger instead of print(): print output was being
+# captured twice (stdout + log handler), which duplicated every [CAL-TEST] line.
+log = logging.getLogger("airflow.task")
 
 from airflow.sdk import DAG
 from airflow.providers.standard.operators.python import PythonOperator
@@ -43,7 +48,7 @@ CATCHUP = True
 # TEST_ID: change it for every new deploy/test (v3, v4, ...). Airflow runs an
 #   @once DAG only once per DAG name, so a new name = a new immediate run.
 RUN_MODE = "now"
-TEST_ID = "v3"
+TEST_ID = "v4"
 DAG_PREFIX = f"calendar_parallel_test_{TEST_ID}"
 # -----------------------------------------------
 
@@ -94,7 +99,7 @@ def probe(dag_index: int, **context):
     except Exception as exc:  # report it instead of hiding it
         fetch = {"init_sec": None, "next_sec": None, "total_fetch_sec": None,
                  "next_run_after": None, "error": repr(exc)}
-    print(
+    log.info(
         f"[CAL-TEST] dag={dag_index:02d} "
         f"fetch_started_utc={fetch_started.isoformat(timespec='milliseconds')} "
         f"calendar_init_sec={fetch['init_sec']} "
@@ -103,12 +108,17 @@ def probe(dag_index: int, **context):
         f"next_run_after={fetch['next_run_after']} error={fetch['error']}"
     )
     dag_run = context.get("dag_run")
-    # When the calendar said this run should start (Airflow 3: run_after)
-    scheduled_for = getattr(dag_run, "run_after", None) or context.get("data_interval_end")
     queued_at = getattr(dag_run, "queued_at", None)
+    if RUN_MODE == "now":
+        # @once runs are dated START_DATE, so measure from when the run was
+        # actually created/started instead of from that old date.
+        scheduled_for = queued_at or getattr(dag_run, "start_date", None)
+    else:
+        # When the calendar said this run should start (Airflow 3: run_after)
+        scheduled_for = getattr(dag_run, "run_after", None) or context.get("data_interval_end")
 
     lag = (started - scheduled_for).total_seconds() if scheduled_for else None
-    print(
+    log.info(
         f"[CAL-TEST] dag={dag_index:02d} "
         f"run_id={context.get('run_id')} "
         f"scheduled_for={scheduled_for} queued_at={queued_at} "
@@ -120,7 +130,7 @@ def probe(dag_index: int, **context):
     time.sleep(SLEEP_SECONDS)  # <- replace with real work if you want to time it
 
     finished = datetime.now(timezone.utc)
-    print(
+    log.info(
         f"[CAL-TEST] dag={dag_index:02d} "
         f"finished_utc={finished.isoformat(timespec='milliseconds')} "
         f"duration_sec={round((finished - started).total_seconds(), 2)}"
