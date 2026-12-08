@@ -1,0 +1,7 @@
+kubectl exec -it <scheduler-pod> -n <namespace> -c scheduler -- bash -c '
+PREFIX=cal_samecal50_v1
+for i in $(seq 1 50); do
+  airflow dags delete "${PREFIX}_$(printf %03d $i)" -y
+done
+airflow dags delete "${PREFIX}_summary" -y
+'
