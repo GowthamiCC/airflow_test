@@ -1,0 +1,31 @@
+SELECT
+    box_name,
+    job_name,
+    run_calendar,
+    exclude_calendar,
+    days_of_week,
+    start_times,
+    start_mins,
+    CASE
+        WHEN TRIM(run_calendar) IS NOT NULL
+         AND TRIM(exclude_calendar) IS NOT NULL
+        THEN 'BOTH CALENDARS'
+
+        WHEN TRIM(run_calendar) IS NOT NULL
+        THEN 'RUN CALENDAR ONLY'
+
+        WHEN TRIM(exclude_calendar) IS NOT NULL
+        THEN 'EXCLUDE CALENDAR ONLY'
+
+        WHEN TRIM(days_of_week) IS NOT NULL
+         AND (TRIM(start_times) IS NOT NULL
+           OR TRIM(start_mins) IS NOT NULL)
+        THEN 'DAY/TIME ONLY'
+
+        ELSE 'OTHER'
+    END AS scheduling_type
+FROM aedbadmin.ujo_jobst
+WHERE TRIM(box_name) =
+      'era_OBI_hi_rpts_dly_box_critical'
+AND date_conditions = 1
+ORDER BY scheduling_type, job_name;
