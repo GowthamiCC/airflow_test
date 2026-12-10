@@ -1,0 +1,34 @@
+SELECT box_name,
+       COUNT(*) AS total_scheduled_jobs,
+       SUM(CASE
+           WHEN run_calendar IS NOT NULL
+             OR exclude_calendar IS NOT NULL
+           THEN 1 ELSE 0
+       END) AS calendar_jobs,
+       SUM(CASE
+           WHEN run_calendar IS NULL
+            AND exclude_calendar IS NULL
+            AND days_of_week IS NOT NULL
+            AND (start_times IS NOT NULL
+              OR start_mins IS NOT NULL)
+           THEN 1 ELSE 0
+       END) AS day_time_only_jobs
+FROM aedbadmin.ujo_jobst
+WHERE box_name IS NOT NULL
+AND date_conditions = 1
+GROUP BY box_name
+HAVING
+    SUM(CASE
+        WHEN run_calendar IS NOT NULL
+          OR exclude_calendar IS NOT NULL
+        THEN 1 ELSE 0
+    END) > 0
+AND
+    SUM(CASE
+        WHEN run_calendar IS NULL
+         AND exclude_calendar IS NULL
+         AND days_of_week IS NOT NULL
+         AND (start_times IS NOT NULL
+           OR start_mins IS NOT NULL)
+        THEN 1 ELSE 0
+    END) > 0;
