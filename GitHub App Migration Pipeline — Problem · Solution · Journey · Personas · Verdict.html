@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full" style="background:#020617;color-scheme:dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub App Migration Pipeline — Problem · Solution · Journey · Personas · Verdict</title>
+  <meta name="claude:search" content="An interactive six-slide presentation making the case for a GitHub App that delivers AutoSys JIL jobs converted to Airflow DAGs into application team repositories. Viewers step through the use case, two delivery routes, the release journey, what each team gains and a comparison of GitHub access methods. Dark slides with a building-and-blueprints analogy, a visitor-badge analogy, animated routes and toggles. Also a pitch deck or access justification.">
+  <!-- Pinned versions, checked by hash before the browser uses them. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.93.0/dist/umd/lucide.min.js" integrity="sha384-qtVFwsr5CzXJTMAChG2KHr7EMX9ABYwMac+D+A0XOoUeW762f8c4xsBe7warhUSP" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/mona-sans@5.3.1/wdth.css" integrity="sha384-hbKXf5FzStuCebMulCVXp7VDH5M386TbTkQqbhtoR0Lom6UhX7XF4AQ10XVjnbU/" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/monaspace-neon@5.3.1/latin-400.css" integrity="sha384-Os6hQY9VJUIg6CVmXEQn0f/4JwCk6UKC3nUtz4B/9p/wx4E8MkoPTsdthRdu+FEK" crossorigin="anonymous">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "Monaspace Neon", ui-monospace, "SF Mono", Menlo, monospace;
+      --animate-flow: flow 1s linear infinite;
+      @keyframes flow { to { background-position: 24px 0; } }
+    }
+  </style>
+  <style>
+    h1 { font-stretch: 112%; text-wrap: balance; }
+    p { text-wrap: pretty; }
+    .slide { transition: opacity .5s ease, transform .5s ease; }
+    .slide[aria-hidden="true"] { opacity: 0; transform: translateY(16px); pointer-events: none; visibility: hidden; }
+    .slide[aria-hidden="false"] { opacity: 1; transform: none; visibility: visible; }
+    .dash-flow { background-image: linear-gradient(90deg, currentColor 50%, transparent 0); background-size: 12px 2px; background-repeat: repeat-x; }
+    .glass { background: linear-gradient(180deg, rgba(30,41,59,.72), rgba(15,23,42,.72)); backdrop-filter: blur(8px); }
+    .tip { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+    .has-tip:hover .tip, .has-tip:focus-visible .tip { opacity: 1; }
+    .facts { display: grid; grid-template-columns: 5.5rem 1fr; gap: .375rem 1rem; font-size: .9rem; }
+    .facts dt { color: #94a3b8; }
+
+    /* Building: each floor is built from one blueprint line */
+    .layer { transition: transform .28s cubic-bezier(.2,.8,.3,1); }
+    .layer .wall { fill: #475569; transition: fill .28s; }
+    .layer .win  { fill: #64748b; transition: fill .28s; }
+    .layer text  { fill: #94a3b8; font-size: 14px; transition: fill .28s; }
+    .layer line  { stroke: #475569; transition: stroke .28s; }
+    .layer .unknown { display: none; }
+    [data-mode="keep"] .layer.on { transform: translateX(-14px); }
+    [data-mode="keep"] .layer.on .wall { fill: #6366f1; }
+    [data-mode="keep"] .layer.on .win  { fill: #a5b4fc; }
+    [data-mode="keep"] .layer.on text  { fill: #fff; font-weight: 650; }
+    [data-mode="keep"] .layer.on line  { stroke: #a5b4fc; }
+    [data-mode="skip"] .layer .known   { display: none; }
+    [data-mode="skip"] .layer .unknown { display: inline; }
+    [data-mode="skip"] .layer.faulty .wall { fill: #e11d48; }
+    [data-mode="skip"] .layer.faulty .win  { fill: #fda4af; }
+    [data-mode="skip"] .layer.faulty text  { fill: #fda4af; font-weight: 650; }
+    [data-mode="skip"] .layer.faulty line  { stroke: #fda4af; }
+    .recipe-line[aria-pressed="true"] { background: #312e81; border-color: #a5b4fc; }
+
+    /* A release travels down each route when someone ships one */
+    @keyframes arrive { 0% { transform: scale(1); } 45% { transform: scale(1.16); } 100% { transform: scale(1); } }
+    .shipping .node > span:first-child { animation: arrive .34s ease both; animation-delay: calc(var(--n) * 130ms); }
+
+    .cdn-note { display: none; position: fixed; inset: 0 0 auto 0; z-index: 60; margin: 0; padding: 1rem; background: #4c0519; color: #fff; font: 1rem/1.5 system-ui, sans-serif; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="h-full bg-slate-950 text-slate-200 font-sans antialiased overflow-hidden">
+  <p class="cdn-note" id="cdn-note">This page can't reach cdn.jsdelivr.net, so its styling or icons are missing. Open it on a network that allows that address.</p>
+  <div class="pointer-events-none fixed inset-0 z-0">
+    <div class="absolute -top-40 -left-40 h-[32rem] w-[32rem] rounded-full bg-indigo-600/20 blur-3xl"></div>
+    <div class="absolute bottom-0 right-0 h-[28rem] w-[28rem] rounded-full bg-emerald-500/10 blur-3xl"></div>
+  </div>
+
+  <!-- Navigation -->
+  <header class="fixed inset-x-0 top-0 z-30 border-b border-white/5 bg-slate-950/70 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-400/30">
+          <i data-lucide="git-pull-request" class="h-4 w-4"></i>
+        </span>
+        <span class="hidden text-sm font-semibold tracking-tight text-white sm:inline">GitHub App Migration Pipeline</span>
+      </div>
+      <nav aria-label="Sections" class="flex min-w-0 items-center gap-1 overflow-x-auto rounded-full bg-slate-900/80 p-1 ring-1 ring-white/10">
+        <button data-nav="0" class="nav-btn rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:px-3 sm:text-sm">Use case</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 shrink-0 text-slate-600 lg:block"></i>
+        <button data-nav="1" class="nav-btn rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:px-3 sm:text-sm">Why GitHub</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 shrink-0 text-slate-600 lg:block"></i>
+        <button data-nav="2" class="nav-btn rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:px-3 sm:text-sm">Solution</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 shrink-0 text-slate-600 lg:block"></i>
+        <button data-nav="3" class="nav-btn rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:px-3 sm:text-sm">Journey</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 shrink-0 text-slate-600 lg:block"></i>
+        <button data-nav="4" class="nav-btn rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:px-3 sm:text-sm">Personas</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 shrink-0 text-slate-600 lg:block"></i>
+        <button data-nav="5" class="nav-btn rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:px-3 sm:text-sm">Verdict</button>
+      </nav>
+      <div class="hidden items-center gap-1 text-xs text-slate-500 xl:flex">
+        <kbd class="rounded-sm border border-white/10 px-1.5 py-0.5">←</kbd><kbd class="rounded-sm border border-white/10 px-1.5 py-0.5">→</kbd> to navigate
+      </div>
+    </div>
+    <div class="h-0.5 bg-white/5"><div id="progress" class="h-full bg-linear-to-r from-indigo-500 to-emerald-400 transition-all duration-500" style="width:16.67%"></div></div>
+  </header>
+
+  <main class="relative z-10 h-full">
+    <!-- ============ SLIDE 1: THE USE CASE ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="false" aria-label="The Use Case">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">01 · The Use Case</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">Migrate application jobs at scale, with each team owning the result</h1>
+        <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">The Platform team converts AutoSys JIL job definitions into Airflow DAGs at scale. The application teams who own those jobs review, approve and run them from their own GitHub repos.</p>
+
+        <p class="mt-8 text-sm font-semibold text-white">What we're trying to achieve</p>
+        <div class="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <article class="glass flex flex-col rounded-2xl p-5 ring-1 ring-indigo-400/25">
+            <span class="grid size-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-300 ring-1 ring-indigo-400/30"><i data-lucide="rocket" class="size-5"></i></span>
+            <h2 class="mt-4 text-lg font-semibold text-white">Migrate at scale</h2>
+            <p class="mt-2 text-sm text-slate-400">Convert and deliver jobs in waves across every business unit, without copying code into repos by hand.</p>
+          </article>
+          <article class="glass flex flex-col rounded-2xl p-5 ring-1 ring-indigo-400/25">
+            <span class="grid size-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-300 ring-1 ring-indigo-400/30"><i data-lucide="user-check" class="size-5"></i></span>
+            <h2 class="mt-4 text-lg font-semibold text-white">Application teams stay in control</h2>
+            <p class="mt-2 text-sm text-slate-400">Every converted job arrives as a change the owning team reviews and approves before it runs.</p>
+          </article>
+          <article class="glass flex flex-col rounded-2xl p-5 ring-1 ring-indigo-400/25">
+            <span class="grid size-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-300 ring-1 ring-indigo-400/30"><i data-lucide="shield-check" class="size-5"></i></span>
+            <h2 class="mt-4 text-lg font-semibold text-white">Safe, auditable access</h2>
+            <p class="mt-2 text-sm text-slate-400">The Platform team delivers changes without broad or long-lived access to application repos.</p>
+          </article>
+          <article class="glass flex flex-col rounded-2xl p-5 ring-1 ring-indigo-400/25">
+            <span class="grid size-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-300 ring-1 ring-indigo-400/30"><i data-lucide="route" class="size-5"></i></span>
+            <h2 class="mt-4 text-lg font-semibold text-white">Traceable to production</h2>
+            <p class="mt-2 text-sm text-slate-400">Any running DAG traces back to its original JIL job, the release it came from and who approved it.</p>
+          </article>
+        </div>
+
+        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-indigo-500/10 px-5 py-4 ring-1 ring-indigo-400/30">
+          <i data-lucide="arrow-right" class="mt-0.5 size-5 shrink-0 text-indigo-300"></i>
+          <p class="text-sm text-indigo-50 sm:text-base">The rest of this deck shows why the code belongs in GitHub, and how a GitHub App delivers it to application teams safely.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 2: WHY GITHUB ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="Why GitHub">
+      <div id="problem-stage" class="group mx-auto max-w-7xl px-4 sm:px-6" data-mode="keep">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">02 · Why GitHub</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">Every building needs its blueprints</h1>
+        <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">People use the <span class="text-slate-200">building</span>, but engineers need the approved <span class="text-slate-200">blueprints</span> to inspect it, fix it and change it safely. Converting AutoSys JIL to Airflow DAGs produces both: Artifactory stores the finished package, and the application team's GitHub repo keeps the readable DAG code with every approved change.</p>
+
+        <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p class="text-sm text-slate-400">Pick a line of the blueprint to see which floor it builds. Then try skipping the blueprints.</p>
+          <fieldset class="flex w-full shrink-0 rounded-full bg-slate-900 p-1 ring-1 ring-white/10 sm:w-fit">
+            <legend class="sr-only">What the migration delivers</legend>
+            <label class="flex-1 cursor-pointer rounded-full px-4 py-1.5 text-center text-sm font-medium whitespace-nowrap text-slate-400 transition hover:text-white has-checked:bg-emerald-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-indigo-300">
+              <input class="sr-only" type="radio" name="mode" value="keep" checked>Keep the blueprints
+            </label>
+            <label class="flex-1 cursor-pointer rounded-full px-4 py-1.5 text-center text-sm font-medium whitespace-nowrap text-slate-400 transition hover:text-white has-checked:bg-rose-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-indigo-300">
+              <input class="sr-only" type="radio" name="mode" value="skip">Skip the blueprints
+            </label>
+          </fieldset>
+        </div>
+
+        <div class="mt-5 grid overflow-hidden rounded-2xl ring-1 ring-white/10 lg:grid-cols-2">
+          <!-- GitHub: the blueprints -->
+          <div class="flex min-w-0 flex-col bg-slate-800/60 p-5 sm:p-6">
+            <div class="flex items-center gap-3">
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-400/10 text-indigo-300 ring-1 ring-indigo-300/20"><i data-lucide="drafting-compass" class="size-5"></i></span>
+              <div>
+                <p class="text-xs uppercase tracking-wider text-slate-500">GitHub · How and why</p>
+                <h2 class="text-xl font-semibold text-white">The Blueprints</h2>
+              </div>
+            </div>
+
+            <div class="mt-4 flex-1">
+              <div id="recipe" class="grid gap-1.5 group-data-[mode=skip]:hidden">
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="0" aria-pressed="false"><code class="block font-mono text-[0.8rem] text-slate-200 wrap-anywhere">schedule="15 6 * * 1-5"</code><span class="text-sm text-slate-400">Start at 06:15 on weekdays <span class="text-slate-500">· from JIL start_times, days_of_week</span></span></button>
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="1" aria-pressed="false"><code class="block font-mono text-[0.8rem] text-slate-200 wrap-anywhere">extract &gt;&gt; load &gt;&gt; cleanup</code><span class="text-sm text-slate-400">Load waits for Extract, Cleanup waits for Load <span class="text-slate-500">· from JIL condition</span></span></button>
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="2" aria-pressed="true"><code class="block font-mono text-[0.8rem] text-slate-200 wrap-anywhere">retries=1</code><span class="text-sm text-slate-400">If Load fails, try it once more <span class="text-slate-500">· from JIL n_retrys</span></span></button>
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="3" aria-pressed="false"><code class="block font-mono text-[0.8rem] text-slate-200 wrap-anywhere">execution_timeout=timedelta(minutes=30)</code><span class="text-sm text-slate-400">Stop Load if it runs past 30 minutes <span class="text-slate-500">· from JIL term_run_time</span></span></button>
+              </div>
+              <div class="hidden h-full min-h-52 flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-400/50 px-6 text-center group-data-[mode=skip]:flex">
+                <i data-lucide="file-x" class="size-9 text-rose-300"></i>
+                <p class="mt-3 text-lg font-semibold text-white">No blueprints to read</p>
+                <p class="mt-1 max-w-[38ch] text-slate-400">The team only has the finished package. There's nothing to read, review or change.</p>
+              </div>
+            </div>
+
+            <dl class="facts mt-5 border-t border-white/10 pt-4">
+              <dt>Used by</dt><dd>Application teams, reviewers and auditors</dd>
+              <dt>Stores</dt><dd>The DAG code, every change, and who reviewed it</dd>
+              <dt>Tells you</dt><dd>What changed, when, and who approved it</dd>
+            </dl>
+          </div>
+
+          <!-- Artifactory: the building -->
+          <div class="flex min-w-0 flex-col border-t border-white/10 bg-slate-900/80 p-5 sm:p-6 lg:border-t-0 lg:border-l">
+            <div class="flex items-center gap-3">
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-400/10 text-amber-300 ring-1 ring-amber-300/20"><i data-lucide="building-2" class="size-5"></i></span>
+              <div>
+                <p class="text-xs uppercase tracking-wider text-slate-500">Artifactory · What runs</p>
+                <h2 class="text-xl font-semibold text-white">The Finished Building</h2>
+              </div>
+            </div>
+            <div class="flex flex-1 items-center justify-center py-2">
+              <svg id="cake" viewBox="14 0 366 286" class="w-full max-w-[24rem]" role="img" aria-label="A four-floor building standing for a finished package, version 1.0.0. Each floor comes from one line of the blueprint."></svg>
+            </div>
+            <dl class="facts border-t border-white/10 pt-4">
+              <dt>Used by</dt><dd>Airflow and the deployment pipeline</dd>
+              <dt>Stores</dt><dd>The finished package, one per version</dd>
+              <dt>Tells you</dt><dd>Which exact package was built, and whether it is unchanged</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div aria-live="polite" class="mt-4">
+          <p class="flex items-start gap-3 group-data-[mode=skip]:hidden"><i data-lucide="circle-check" class="mt-0.5 size-5 shrink-0 text-emerald-400"></i><span><strong class="font-semibold text-emerald-300">When Load fails at 06:15,</strong> the application team opens the DAG in GitHub, changes one line, approves it in a pull request and ships the next version.</span></p>
+          <p class="hidden items-start gap-3 group-data-[mode=skip]:flex"><i data-lucide="triangle-alert" class="mt-0.5 size-5 shrink-0 text-rose-400"></i><span><strong class="font-semibold text-rose-300">When Load fails at 06:15,</strong> the team has a package that runs but no readable source to fix, and no record of who approved it.</span></p>
+        </div>
+
+        <div class="mt-5 flex items-center gap-3 rounded-xl bg-indigo-500/10 px-4 py-3 ring-1 ring-indigo-400/30">
+          <i data-lucide="quote" class="size-5 shrink-0 text-indigo-300"></i>
+          <p class="text-sm text-indigo-100 sm:text-base"><strong>Without the blueprints, the building is much harder to fix.</strong> Artifactory does its job well; it just isn't designed to carry review and ownership on its own.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 3: THE SOLUTION ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="The Solution">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">03 · The Solution</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">Every release should pass through the owning team's review before it runs</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Follow one converted job through Dev, UAT and Prod. Version 1 has a mistake in its retry setting, and version 2 fixes it. Step through to see where each route catches the mistake.</p>
+          </div>
+          <div role="tablist" aria-label="Comparison view" class="inline-flex self-start rounded-full bg-slate-900 p-1 ring-1 ring-white/10 lg:self-auto">
+            <button role="tab" data-view="both" class="view-btn rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap">Side by side</button>
+            <button role="tab" data-view="a" class="view-btn rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap">Straight to production</button>
+            <button role="tab" data-view="b" class="view-btn rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap">Through review</button>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <button id="story-prev" class="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"><i data-lucide="chevron-left" class="size-4"></i>Back</button>
+          <button id="story-next" class="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400"><span id="story-next-label">Next step</span><i data-lucide="chevron-right" class="size-4"></i></button>
+          <p id="story-step" class="text-sm font-medium text-slate-200" aria-live="polite"></p>
+        </div>
+
+        <div id="compare-grid" class="mt-6 grid gap-5 lg:grid-cols-2">
+          <article id="route-a" class="flex min-w-0 flex-col glass rounded-2xl p-6 ring-1 ring-rose-400/30">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-rose-500/10 text-rose-300 ring-1 ring-rose-400/30"><i data-lucide="fast-forward" class="size-5"></i></span>
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-rose-300/80">Route A</p>
+                  <h2 class="text-lg font-semibold text-white">Straight to production</h2>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 ring-1 ring-rose-400/30"><i data-lucide="unlock" class="size-3.5"></i>No approvals</span>
+            </div>
+            <ol id="stages-a" class="mt-5 grid gap-2" aria-label="Route A stages"></ol>
+            <p id="log-a" class="mt-4 min-h-12 text-sm text-slate-300"></p>
+            <div id="result-a" class="mt-auto hidden pt-4">
+              <div class="rounded-xl bg-rose-500/5 p-4 text-sm ring-1 ring-rose-400/25">
+                <dl class="facts"><dt>Caught by</dt><dd class="text-rose-200">A production failure</dd><dt>Approvals</dt><dd class="text-rose-200">None on record</dd><dt>In GitHub</dt><dd class="text-rose-200">Unclear which version</dd></dl>
+              </div>
+            </div>
+          </article>
+
+          <article id="route-b" class="flex min-w-0 flex-col glass rounded-2xl p-6 ring-1 ring-emerald-400/30">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/30"><i data-lucide="git-pull-request-arrow" class="size-5"></i></span>
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-emerald-300/80">Route B · with the GitHub App</p>
+                  <h2 class="text-lg font-semibold text-white">Through reviewed pull requests</h2>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30"><i data-lucide="shield-check" class="size-3.5"></i>Approval at every stage</span>
+            </div>
+            <ol id="stages-b" class="mt-5 grid gap-2" aria-label="Route B stages"></ol>
+            <p id="log-b" class="mt-4 min-h-12 text-sm text-slate-300"></p>
+            <div id="result-b" class="mt-auto hidden pt-4">
+              <div class="rounded-xl bg-emerald-500/5 p-4 text-sm ring-1 ring-emerald-400/25">
+                <dl class="facts"><dt>Caught by</dt><dd class="text-emerald-200">Pull request review</dd><dt>Approvals</dt><dd class="text-emerald-200">Dev, UAT and Prod, each named</dd><dt>In GitHub</dt><dd class="text-emerald-200">v2, exactly what runs</dd></dl>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <p id="story-hint" class="mt-4 text-sm text-slate-500">Step through to the end to compare the outcomes.</p>
+        <p class="mt-4 text-xs text-slate-500">Sample job and mistake. How each approval is enforced, for example GitHub environments with required reviewers, release branches or a change approval, is for us to agree.</p>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 3: THE JOURNEY ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="The Journey">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">04 · The Journey</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">From job definition to production</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Follow one AutoSys JIL job from conversion to running DAG. It starts on the machine side, crosses to the people side for review, and comes back to run. Hover a stop for the headline, click it for the detail, or press play.</p>
+          </div>
+          <button id="journey-play" class="inline-flex items-center gap-2 self-start rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 lg:self-auto">
+            <i data-lucide="play" class="size-4 play-icon"></i><i data-lucide="pause" class="hidden size-4 pause-icon"></i><span>Play journey</span>
+          </button>
+        </div>
+
+        <!-- Two-lane map: people and governance above, machines and deployment below -->
+        <div id="journey-map" class="relative mt-8 md:h-[380px]">
+          <div class="absolute inset-0 hidden overflow-hidden rounded-2xl ring-1 ring-white/10 md:block" aria-hidden="true">
+            <div class="h-[170px] bg-slate-800/50 px-5 pt-3 text-xs font-semibold tracking-[.18em] text-slate-400 uppercase">People and governance</div>
+            <div class="relative h-[210px] bg-slate-900/80"><span class="absolute right-5 bottom-3 text-xs font-semibold tracking-[.18em] text-slate-400 uppercase">Machines and deployment</span></div>
+          </div>
+          <svg class="pointer-events-none absolute inset-0 hidden size-full md:block" aria-hidden="true">
+            <path id="route-base" fill="none" stroke="#334155" stroke-width="3" stroke-dasharray="6 6"></path>
+            <path id="route-done" fill="none" stroke="#818cf8" stroke-width="4" stroke-linecap="round"></path>
+            <circle id="route-dot" r="6" fill="#e0e7ff"></circle>
+          </svg>
+          <ol id="journey-steps" class="relative grid gap-6 md:h-full md:grid-cols-5 md:gap-4"></ol>
+        </div>
+
+        <!-- Detail panel -->
+        <div id="journey-detail" class="mt-8 glass rounded-2xl p-6 ring-1 ring-white/10 transition">
+          <div class="flex flex-col gap-6 lg:flex-row">
+            <div class="lg:w-1/3">
+              <p id="jd-step" class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300"></p>
+              <h2 id="jd-title" class="mt-1 text-2xl font-semibold text-white"></h2>
+              <p id="jd-role" class="mt-1 text-slate-400"></p>
+            </div>
+            <div class="grid flex-1 gap-4 sm:grid-cols-3">
+              <div class="rounded-xl bg-slate-900/70 p-4 ring-1 ring-white/5">
+                <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><i data-lucide="activity" class="h-4 w-4 text-indigo-300"></i>What happens</p>
+                <p id="jd-what" class="mt-2 text-sm text-slate-300"></p>
+              </div>
+              <div class="rounded-xl bg-slate-900/70 p-4 ring-1 ring-white/5">
+                <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><i data-lucide="shield-check" class="h-4 w-4 text-emerald-300"></i>Control</p>
+                <p id="jd-control" class="mt-2 text-sm text-slate-300"></p>
+              </div>
+              <div class="rounded-xl bg-slate-900/70 p-4 ring-1 ring-white/5">
+                <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><i data-lucide="file-check" class="h-4 w-4 text-amber-300"></i>Evidence left behind</p>
+                <p id="jd-evidence" class="mt-2 text-sm text-slate-300"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 4: PERSONA WINS ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="Persona Wins">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">05 · Persona Wins</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">What it means for each of us</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Every group gains something, and every group has a part to play. Switch between today and the proposed flow.</p>
+          </div>
+          <div role="tablist" aria-label="Persona view" class="inline-flex self-start rounded-full bg-slate-900 p-1 ring-1 ring-white/10 lg:self-auto">
+            <button role="tab" data-persona-view="today" class="persona-btn rounded-full px-4 py-1.5 text-sm font-medium">Today</button>
+            <button role="tab" data-persona-view="app" class="persona-btn rounded-full px-4 py-1.5 text-sm font-medium">With the GitHub App</button>
+          </div>
+        </div>
+        <div id="persona-grid" class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4"></div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 5: VERDICT ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="Verdict">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">06 · Verdict</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">Why we're asking for a GitHub App</h1>
+        <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">The Platform team needs to write converted DAGs into application team repos as pull requests. GitHub offers several ways to do that, and only a GitHub App passes all four tests below. We'd like to confirm this together, starting with a small pilot.</p>
+
+        <div class="mt-6 grid gap-4 md:grid-cols-2">
+          <div class="rounded-2xl bg-rose-500/5 p-5 ring-1 ring-rose-400/25">
+            <p class="flex items-center gap-2 font-semibold text-rose-200"><i data-lucide="key-round" class="size-4 shrink-0"></i>A service account is like a shared master key</p>
+            <p class="mt-2 text-sm text-slate-400">It opens every repo it was granted, it lasts for months, and anyone holding a copy can use it. Everything done with it looks the same.</p>
+          </div>
+          <div class="rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-400/25">
+            <p class="flex items-center gap-2 font-semibold text-emerald-200"><i data-lucide="id-card" class="size-4 shrink-0"></i>A GitHub App is like a visitor badge</p>
+            <p class="mt-2 text-sm text-slate-400">It opens only the repos listed on it, expires within the hour, and every swipe is logged under the badge. The repo owner still signs before anything is merged.</p>
+          </div>
+        </div>
+
+        <div class="relative mt-6 overflow-x-auto rounded-2xl ring-1 ring-white/10" tabindex="0" role="region" aria-label="How five ways of moving a release compare on four tests">
+          <table class="w-full min-w-[780px] border-collapse text-left text-sm">
+            <thead class="bg-slate-900 text-slate-400">
+              <tr>
+                <th scope="col" class="sticky left-0 z-10 bg-slate-900 px-4 py-3 font-medium">Way of moving a release</th>
+                <th scope="col" class="px-4 py-3 font-medium">Gives the owning team a pull request to review</th>
+                <th scope="col" class="px-4 py-3 font-medium">Works without a personal account</th>
+                <th scope="col" class="px-4 py-3 font-medium">Reaches only the repos it needs</th>
+                <th scope="col" class="px-4 py-3 font-medium">Credential expires within an hour</th>
+              </tr>
+            </thead>
+            <tbody id="verdict-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-6 grid gap-5 lg:grid-cols-3">
+          <div class="glass rounded-2xl p-6 ring-1 ring-white/10">
+            <p class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="shield-check" class="size-4 text-indigo-300"></i>Three things we'd keep true</p>
+            <ul class="mt-4 space-y-3 text-sm text-slate-300">
+              <li class="flex gap-3"><i data-lucide="git-merge" class="mt-0.5 size-4 shrink-0 text-indigo-300"></i>Branch protection needs an owner's approval, and the App can't bypass it.</li>
+              <li class="flex gap-3"><i data-lucide="key-round" class="mt-0.5 size-4 shrink-0 text-indigo-300"></i>The App's private key, its one long-lived secret, stays in the secrets backend and is rotated.</li>
+              <li class="flex gap-3"><i data-lucide="server-cog" class="mt-0.5 size-4 shrink-0 text-indigo-300"></i>Production deploys only what was merged.</li>
+            </ul>
+          </div>
+          <div class="glass rounded-2xl p-6 ring-1 ring-white/10">
+            <p class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="messages-square" class="size-4 text-indigo-300"></i>What we'd like to settle together</p>
+            <ul class="mt-4 space-y-3 text-sm text-slate-300">
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>Named reviewer groups and responsibilities for each BU</li>
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>The App's final permission set and how installations are managed</li>
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>How a merged commit is delivered into Airflow</li>
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>What a successful pilot looks like to each group</li>
+            </ul>
+          </div>
+          <div class="glass rounded-2xl p-6 ring-1 ring-white/10">
+            <div class="flex items-center justify-between">
+              <p class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="list-checks" class="size-4 text-emerald-300"></i>Proposed next steps</p>
+              <p id="steps-count" class="text-xs text-slate-500"></p>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">Click a step to mark it agreed in the room.</p>
+            <ol id="next-steps" class="mt-4 space-y-2"></ol>
+          </div>
+        </div>
+
+        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-linear-to-r from-indigo-500/15 to-emerald-500/10 px-5 py-4 ring-1 ring-indigo-400/30">
+          <i data-lucide="sparkles" class="mt-0.5 size-5 shrink-0 text-indigo-300"></i>
+          <p class="text-sm text-indigo-50 sm:text-base">Artifactory keeps the building standing. GitHub keeps the blueprints readable. The GitHub App is the visitor badge that carries each change between them, and the people who own the work still sign off. <span class="text-indigo-200">We'd welcome your input on making it work for everyone.</span></p>
+        </div>
+
+        <p class="mt-6 text-xs text-slate-500">The example job is synthetic. GitHub behaviour checked against GitHub Docs:
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app">app token lifetime</a>,
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/github-credential-types">credential types</a>,
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys">deploy keys and machine users</a> and
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">personal access tokens</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer controls -->
+  <footer class="fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-slate-950/70 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <button id="prev" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"><i data-lucide="chevron-left" class="h-4 w-4"></i>Back</button>
+      <div class="flex items-center gap-2" id="dots"></div>
+      <button id="next" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent">Next<i data-lucide="chevron-right" class="h-4 w-4"></i></button>
+    </div>
+  </footer>
+
+  <script>
+    const LANES = {
+      machine:  { label: 'Machines and deployment', pt: 218 },
+      boundary: { label: 'Crosses between both',     pt: 138 },
+      people:   { label: 'People and governance',    pt: 48 }
+    };
+    const JOURNEY = [
+      {
+        icon: 'cog', color: 'slate', title: 'Migration Tool', role: 'Generation', lane: 'machine',
+        tipTitle: 'Hard cases flagged here',
+        tip: "Rules convert the standard jobs. Anything they can't convert safely is flagged for a person to review rather than guessed.",
+        what: 'Reads AutoSys JIL job definitions and generates the DAG files, tests and a conversion report as one bundle.',
+        control: 'Same input and tool version produce the same output, so a bundle can be regenerated and compared.',
+        evidence: 'Conversion report listing every source job and the DAG it became.'
+      },
+      {
+        icon: 'package-check', color: 'amber', title: 'Artifactory', role: 'Immutable Versioning', lane: 'machine',
+        tipTitle: 'Version locked here',
+        tip: 'The package gets a fixed version and checksum, and the repository refuses overwrites.',
+        what: 'Stores the generated bundle under a unique version. The bytes never change after publication.',
+        control: 'Overwriting a published version is blocked; a fix always means a new version.',
+        evidence: 'Version number and checksum that every later step refers back to.'
+      },
+      {
+        icon: 'git-pull-request-arrow', color: 'indigo', title: 'GitHub App', role: 'The Bridge · Branch & PR', lane: 'boundary',
+        tipTitle: 'Short-lived tokens used here',
+        tip: 'The App asks for a token limited to this repo. It expires within an hour, and branch protection stops the App merging its own work.',
+        what: 'Pulls the versioned bundle, commits it to a new branch in the application repository and opens a pull request.',
+        control: 'Installation tokens expire within an hour and are scoped to selected repos and permissions. Branch protection stops the App merging its own PR.',
+        evidence: 'PR that links the artifact version and checksum to the exact diff.'
+      },
+      {
+        icon: 'user-check', color: 'emerald', title: 'App Lead', role: 'The Gatekeeper · Review & Merge', lane: 'people', tipSide: 'left',
+        tipTitle: 'Audit trail created here',
+        tip: 'GitHub records who reviewed, what they approved and when. Nothing moves until the App Lead merges.',
+        what: 'The App Lead who owns the workload reviews the diff, asks for changes if needed, and merges.',
+        control: 'Required reviewers and code owners on the protected branch. The merge decision stays with the App Lead.',
+        evidence: 'Named approver, timestamp and merged commit — permanently in repository history.'
+      },
+      {
+        icon: 'wind', color: 'sky', title: 'Airflow', role: 'Dev → UAT → Prod', lane: 'machine',
+        tipTitle: 'Traceable runs start here',
+        tip: 'Any run can be traced back to its commit, its pull request and the person who approved it.',
+        what: 'The merged commit is delivered to Dev, then promoted to UAT and Prod, and its DAGs are loaded in each.',
+        control: 'Deployment comes from the protected branch only, and each promotion from Dev to UAT to Prod needs its own approval. Runs are still verified after deployment.',
+        evidence: 'Deployed commit is traceable back through the PR to the artifact version.'
+      }
+    ];
+
+    const COLORS = {
+      slate:   { bg: 'bg-slate-800',      ring: 'ring-slate-400/40',   text: 'text-slate-200' },
+      amber:   { bg: 'bg-amber-950',      ring: 'ring-amber-300/50',   text: 'text-amber-300' },
+      indigo:  { bg: 'bg-indigo-950',     ring: 'ring-indigo-400/60',  text: 'text-indigo-300' },
+      emerald: { bg: 'bg-emerald-950',    ring: 'ring-emerald-400/50', text: 'text-emerald-300' },
+      sky:     { bg: 'bg-sky-950',        ring: 'ring-sky-400/50',     text: 'text-sky-300' }
+    };
+    const TIP_POS = {
+      top:  { box: 'bottom-[calc(100%+14px)] left-1/2 -translate-x-1/2', caret: 'left-1/2 top-full -translate-x-1/2 -translate-y-1' },
+      left: { box: 'right-[calc(100%+14px)] top-1/2 -translate-y-1/2',   caret: 'left-full top-1/2 -translate-x-1 -translate-y-1/2' }
+    };
+
+    // Static content only; nothing here comes from user input.
+    const stepsEl = document.getElementById('journey-steps');
+    JOURNEY.forEach((s, i) => {
+      const c = COLORS[s.color];
+      const lane = LANES[s.lane];
+      const pos = TIP_POS[s.tipSide || 'top'];
+      const li = document.createElement('li');
+      li.className = 'flex items-start gap-4 md:flex-col md:items-center md:gap-0 md:pt-[var(--pt)] md:text-center';
+      li.style.setProperty('--pt', `${lane.pt}px`);
+      li.innerHTML = `
+        <div class="shrink-0 rounded-2xl bg-slate-950">
+        <button type="button" data-step="${i}" aria-describedby="tip-${i}"
+          class="has-tip journey-step relative grid size-16 place-items-center rounded-2xl ${c.bg} ring-1 ring-white/10 transition hover:-translate-y-1 hover:${c.ring} focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+          <i data-lucide="${s.icon}" class="size-7 ${c.text}"></i>
+          <span class="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-slate-950 text-[11px] font-semibold text-slate-300 ring-1 ring-white/15">${i + 1}</span>
+          <span id="tip-${i}" role="tooltip" class="tip absolute ${pos.box} z-20 w-64 rounded-xl bg-indigo-100 px-3.5 py-2.5 text-left text-xs leading-relaxed text-slate-900 shadow-xl shadow-black/30">
+            <strong class="block text-sm">${s.tipTitle}</strong>${s.tip}
+            <span class="absolute ${pos.caret} size-2.5 rotate-45 bg-indigo-100"></span>
+          </span>
+        </button>
+        </div>
+        <div class="md:mt-3">
+          <p class="font-semibold text-white">${s.title}</p>
+          <p class="text-xs text-slate-400">${s.role}</p>
+          <p class="mt-1 text-[11px] tracking-wide text-slate-500 uppercase md:hidden">${lane.label}</p>
+        </div>`;
+      stepsEl.appendChild(li);
+    });
+
+    // Curved route through the stops, drawn from their real positions.
+    const wide = matchMedia('(min-width: 768px)');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const journeyMap = document.getElementById('journey-map');
+    const routeBase = document.getElementById('route-base');
+    const routeDone = document.getElementById('route-done');
+    const routeDot = document.getElementById('route-dot');
+    let routeLengths = JOURNEY.map(() => 0), routeAt = 0, routeRaf = 0;
+    function paintRoute(len) {
+      if (!routeBase.getAttribute('d')) return;
+      routeAt = len;
+      routeDone.setAttribute('stroke-dasharray', `${len} 99999`);
+      const p = routeBase.getPointAtLength(len);
+      routeDot.setAttribute('cx', p.x);
+      routeDot.setAttribute('cy', p.y);
+    }
+    function travelRoute(to) {
+      cancelAnimationFrame(routeRaf);
+      const from = routeAt, t0 = performance.now(), ms = calm.matches || to < from ? 0 : 620;
+      if (!ms) return paintRoute(to);
+      const tick = (t) => {
+        const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        paintRoute(from + (to - from) * e);
+        if (k < 1) routeRaf = requestAnimationFrame(tick);
+      };
+      routeRaf = requestAnimationFrame(tick);
+    }
+    function drawRoute() {
+      if (!wide.matches) return;
+      const m = journeyMap.getBoundingClientRect();
+      const pts = [...stepsEl.querySelectorAll('li > div:first-child')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.left - m.left + r.width / 2, r.top - m.top + r.height / 2];
+      });
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      routeLengths = [0];
+      for (let i = 1; i < pts.length; i++) {
+        const [x1, y1] = pts[i - 1], [x2, y2] = pts[i], dx = x2 - x1;
+        d += ` C${x1 + dx / 2},${y1} ${x2 - dx / 2},${y2} ${x2},${y2}`;
+        routeBase.setAttribute('d', d);
+        routeLengths.push(routeBase.getTotalLength());
+      }
+      routeDone.setAttribute('d', d);
+      cancelAnimationFrame(routeRaf);
+      paintRoute(routeLengths[activeStep]);
+    }
+
+    let activeStep = 0;
+    function selectStep(i) {
+      activeStep = i;
+      const s = JOURNEY[i];
+      document.getElementById('jd-step').textContent = `Step ${i + 1} of ${JOURNEY.length} · ${LANES[s.lane].label}`;
+      document.getElementById('jd-title').textContent = s.title;
+      document.getElementById('jd-role').textContent = s.role;
+      document.getElementById('jd-what').textContent = s.what;
+      document.getElementById('jd-control').textContent = s.control;
+      document.getElementById('jd-evidence').textContent = s.evidence;
+      if (wide.matches) travelRoute(routeLengths[i]);
+      document.querySelectorAll('.journey-step').forEach((b, idx) => {
+        b.classList.toggle('scale-110', idx === i);
+        b.classList.toggle('ring-2!', idx === i);
+        b.classList.toggle('ring-indigo-400!', idx === i);
+        b.classList.toggle('opacity-50', idx > i);
+        b.setAttribute('aria-pressed', String(idx === i));
+      });
+    }
+    stepsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-step]');
+      if (!btn) return;
+      stopPlay();
+      selectStep(Number(btn.dataset.step));
+    });
+
+    let playTimer = null;
+    const playBtn = document.getElementById('journey-play');
+    function stopPlay() {
+      clearInterval(playTimer);
+      playTimer = null;
+      playBtn.querySelector('.play-icon').classList.remove('hidden');
+      playBtn.querySelector('.pause-icon').classList.add('hidden');
+      playBtn.querySelector('span').textContent = 'Play journey';
+    }
+    playBtn.addEventListener('click', () => {
+      if (playTimer) return stopPlay();
+      if (activeStep === JOURNEY.length - 1) selectStep(0);
+      playBtn.querySelector('.play-icon').classList.add('hidden');
+      playBtn.querySelector('.pause-icon').classList.remove('hidden');
+      playBtn.querySelector('span').textContent = 'Pause';
+      playTimer = setInterval(() => {
+        if (activeStep >= JOURNEY.length - 1) return stopPlay();
+        selectStep(activeStep + 1);
+      }, 2200);
+    });
+
+    // Generic segmented-control styling.
+    const TOGGLE_CLS = ['bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'text-white', 'shadow-sm', 'text-slate-400', 'hover:text-white'];
+    function setActive(buttons, isActive, activeCls) {
+      buttons.forEach((b) => {
+        const on = isActive(b);
+        b.setAttribute('aria-selected', String(on));
+        b.classList.remove(...TOGGLE_CLS);
+        b.classList.add(...(on ? activeCls : ['text-slate-400', 'hover:text-white']));
+      });
+    }
+
+    // Slide 1: blueprint lines build the floors
+    const LAYERS = ['Start time', 'Task order', 'Retries', 'Time limit'];
+    const FAULTY = 2;
+    (function drawBuilding() {
+      const x = 50, w = 200, h = 46, gap = 4, top = 60, cx = x + w / 2;
+      let s = `<rect x="24" y="${top + 4 * (h + gap)}" width="252" height="10" rx="4" fill="#334155"/>`;
+      s += `<rect x="${x - 6}" y="${top - 8}" width="${w + 12}" height="8" rx="2" fill="#cbd5e1"/>`;
+      for (let i = 0; i < 4; i++) {
+        const y = top + i * (h + gap), mid = y + h / 2;
+        let wins = '';
+        for (let k = 0; k < 5; k++) wins += `<rect class="win" x="${x + 14 + k * 36}" y="${y + 11}" width="24" height="24" rx="3"/>`;
+        s += `<g class="layer${i === FAULTY ? ' faulty' : ''}" data-layer="${i}">
+          <rect class="wall" x="${x}" y="${y}" width="${w}" height="${h}"/>${wins}
+          <line x1="${x + w + 6}" x2="${x + w + 26}" y1="${mid}" y2="${mid}" stroke-width="1.5"/>
+          <text x="${x + w + 33}" y="${mid + 5}"><tspan class="known">${LAYERS[i]}</tspan><tspan class="unknown">${i === FAULTY ? 'Failed. Why?' : 'Unknown'}</tspan></text></g>`;
+        if (i < 3) s += `<rect x="${x - 4}" y="${y + h}" width="${w + 8}" height="${gap}" fill="#cbd5e1"/>`;
+      }
+      s += `<line x1="${cx}" y1="${top - 8}" x2="${cx}" y2="6" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M${cx + 1},6 h62 l-9,12 l9,12 h-62 Z" fill="#4f46e5"/><text x="${cx + 9}" y="23" fill="#fff" font-size="14" font-weight="650">1.0.0</text>`;
+      document.getElementById('cake').innerHTML = s;
+    })();
+    const problemStage = document.getElementById('problem-stage');
+    const recipeLines = document.querySelectorAll('.recipe-line');
+    function pickLayer(i) {
+      recipeLines.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layer === String(i))));
+      document.querySelectorAll('#cake .layer').forEach((g) => g.classList.toggle('on', g.dataset.layer === String(i)));
+    }
+    recipeLines.forEach((b) => {
+      b.addEventListener('click', () => pickLayer(b.dataset.layer));
+      b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && pickLayer(b.dataset.layer));
+    });
+    document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => { problemStage.dataset.mode = r.value; }));
+
+    // Slide 2: comparison view
+    const viewBtns = document.querySelectorAll('.view-btn');
+    function setView(view) {
+      document.getElementById('route-a').style.display = view === 'b' ? 'none' : '';
+      document.getElementById('route-b').style.display = view === 'a' ? 'none' : '';
+      document.getElementById('compare-grid').classList.toggle('lg:grid-cols-2', view === 'both');
+      setActive(viewBtns, (b) => b.dataset.view === view, ['bg-indigo-500', 'text-white']);
+    }
+    viewBtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+    // Slide 3: one converted job, v1 with a mistake and v2 with the fix, through Dev, UAT and Prod
+    const STAGES = [["art", "Artifactory"], ["dev", "Dev"], ["uat", "UAT"], ["prod", "Prod"]];
+    const GATES = { dev: "Pull request review by the App Lead", uat: "UAT sign-off", prod: "Production approval" };
+    const STORY = [{"title": "v1 is converted and published", "a": {"stages": {"art": ["v1 published", "info"], "dev": ["—", "idle"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "v1 is stored in Artifactory and set to deploy automatically."}, "b": {"stages": {"art": ["v1 published", "info"], "dev": ["Pull request opened", "wait"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "v1 is stored in Artifactory. The GitHub App opens a pull request in the application repo."}}, {"title": "v1 reaches Dev", "a": {"stages": {"art": ["v1 published", "info"], "dev": ["v1 deployed", "info"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "v1 lands in Dev. Nobody from the application team has looked at it."}, "b": {"stages": {"art": ["v1 published", "info"], "dev": ["Changes requested", "bad"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "The App Lead reviews the diff, sees that Load retries should be 2, not 1, and requests changes. v1 never runs."}}, {"title": "v1 moves towards Prod", "a": {"stages": {"art": ["v1 published", "info"], "dev": ["v1 deployed", "info"], "uat": ["v1 deployed", "info"], "prod": ["v1 deployed", "info"]}, "log": "v1 passes basic checks and is promoted through UAT to Prod with no sign-off."}, "b": {"stages": {"art": ["v1 published", "info"], "dev": ["Changes requested", "bad"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "Nothing moves until the fix arrives. UAT and Prod are untouched."}}, {"title": "The mistake shows up", "a": {"stages": {"art": ["v1 published", "info"], "dev": ["v1 deployed", "info"], "uat": ["v1 deployed", "info"], "prod": ["v1 failed at 06:15", "bad"]}, "log": "Load fails in production and is not retried. The mistake is found by a production incident."}, "b": {"stages": {"art": ["v1 published", "info"], "dev": ["Changes requested", "bad"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "No incident. The mistake was found in review, before anything ran."}}, {"title": "v2 fixes the mistake", "a": {"stages": {"art": ["v2 published", "info"], "dev": ["v2 deployed", "info"], "uat": ["v2 deployed", "info"], "prod": ["v2 deployed", "info"]}, "log": "v2 is pushed straight through to Prod. Nobody can easily see what changed from v1."}, "b": {"stages": {"art": ["v2 published", "info"], "dev": ["Pull request updated", "wait"], "uat": ["—", "idle"], "prod": ["—", "idle"]}, "log": "v2 is published and the App updates the pull request. The diff shows exactly one change: retries 1 → 2."}}, {"title": "v2 is approved stage by stage", "a": {"stages": {"art": ["v2 published", "info"], "dev": ["v2 deployed", "info"], "uat": ["v2 deployed", "info"], "prod": ["v2 deployed", "info"]}, "log": "v2 runs, but there is no record of who approved v1 or v2."}, "b": {"stages": {"art": ["v2 published", "info"], "dev": ["v2 approved and merged", "ok"], "uat": ["v2 signed off", "ok"], "prod": ["v2 approved and running", "ok"]}, "log": "The App Lead merges v2, UAT signs it off and the production approver releases it. Only v2 ever runs."}}];
+    const TONE = {
+      idle: "bg-slate-900/60 ring-white/5 text-slate-500",
+      info: "bg-slate-800/70 ring-white/10 text-slate-200",
+      wait: "bg-amber-500/10 ring-amber-400/30 text-amber-300",
+      ok:   "bg-emerald-500/10 ring-emerald-400/30 text-emerald-300",
+      bad:  "bg-rose-500/10 ring-rose-400/40 text-rose-300"
+    };
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
+    let storyAt = 0;
+    function stageList(route, gated) {
+      return STAGES.map(([k, name]) => {
+        const [text, tone] = route.stages[k];
+        let gate = "";
+        if (k !== "art") gate = gated
+          ? `<span class="mt-0.5 flex items-center gap-1 text-xs text-slate-400"><i data-lucide="shield-check" class="size-3.5 shrink-0 text-indigo-300"></i>${esc(GATES[k])}</span>`
+          : `<span class="mt-0.5 block text-xs text-slate-500">No approval</span>`;
+        return `<li class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 ring-1 transition-colors ${TONE[tone]}"><span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-white">${esc(name)}</span>${gate}</span><span class="shrink-0 text-right text-sm font-medium">${esc(text)}</span></li>`;
+      }).join("");
+    }
+    function renderStory() {
+      const st = STORY[storyAt], last = storyAt === STORY.length - 1;
+      document.getElementById("stages-a").innerHTML = stageList(st.a, false);
+      document.getElementById("stages-b").innerHTML = stageList(st.b, true);
+      document.getElementById("log-a").textContent = st.a.log;
+      document.getElementById("log-b").textContent = st.b.log;
+      document.getElementById("story-step").textContent = `Step ${storyAt + 1} of ${STORY.length}: ${st.title}`;
+      document.getElementById("story-prev").disabled = storyAt === 0;
+      document.getElementById("story-next-label").textContent = last ? "Start again" : "Next step";
+      document.getElementById("result-a").classList.toggle("hidden", !last);
+      document.getElementById("result-b").classList.toggle("hidden", !last);
+      document.getElementById("story-hint").classList.toggle("hidden", last);
+      if (window.lucide) lucide.createIcons();
+    }
+    document.getElementById("story-next").addEventListener("click", () => { storyAt = storyAt === STORY.length - 1 ? 0 : storyAt + 1; renderStory(); });
+    document.getElementById("story-prev").addEventListener("click", () => { storyAt = Math.max(0, storyAt - 1); renderStory(); });
+
+    // Slide 5: how the ways of moving a release compare
+    const VERDICT = [
+      ['Artifactory straight to production', ['n', 'No review step'], ['-', 'Never touches GitHub'], ['-', 'Never touches GitHub'], ['-', 'Never touches GitHub']],
+      ['Personal access token', ['y', 'Yes'], ['n', 'Tied to its owner'], ['p', 'Fine-grained tokens only'], ['n', 'Long-lived']],
+      ['Service account (machine user)', ['y', 'Yes'], ['n', 'An extra account to manage'], ['y', 'Yes'], ['n', 'Long-lived token or key']],
+      ['Deploy key', ['n', "Can't use the GitHub API"], ['y', 'Yes'], ['y', 'One repo per key'], ['n', 'Long-lived']],
+      ['GitHub App', ['y', 'Yes'], ['y', 'Has its own identity'], ['y', 'Chosen repos and permissions'], ['y', 'Within one hour']]
+    ];
+    const MARK = { y: ['check', 'text-emerald-400', 'Meets: '], n: ['x', 'text-rose-400', 'Does not meet: '], p: ['circle-slash', 'text-slate-400', 'Partly: '], '-': ['minus', 'text-slate-500', 'Not applicable: '] };
+    document.getElementById('verdict-rows').innerHTML = VERDICT.map(([name, ...cells], r) => {
+      const pick = r === VERDICT.length - 1;
+      const rowBg = pick ? 'bg-emerald-950/60' : '';
+      const headBg = pick ? 'bg-emerald-950 font-semibold text-white' : 'bg-slate-950 font-medium text-slate-200';
+      return `<tr class="border-t border-white/10 ${rowBg}"><th scope="row" class="sticky left-0 z-10 px-4 py-3 ${headBg}">${name}</th>${cells.map(([k, t]) => {
+        const [icon, tone, sr] = MARK[k];
+        return `<td class="px-4 py-3"><span class="flex items-start gap-2 ${k === '-' ? 'text-slate-500' : 'text-slate-300'}"><i data-lucide="${icon}" class="mt-0.5 size-4 shrink-0 ${tone}"></i><span><span class="sr-only">${sr}</span>${t}</span></span></td>`;
+      }).join('')}</tr>`;
+    }).join('');
+
+    // Slide 4: persona cards
+    const PERSONAS = [
+      {
+        icon: 'wrench', color: 'indigo', who: 'Platform Engineers', focus: 'Standardization & Scalability',
+        today: 'A service account’s access is raised repo by repo across every application repo, and its tokens are rotated by hand.',
+        app: 'One App handles branch and PR creation the same way for every BU, with no personal tokens to look after for this flow.',
+        help: "Help shape the App's permission set and how installations roll out."
+      },
+      {
+        icon: 'user-check', color: 'emerald', who: 'BU Leads', focus: 'Control & Autonomy',
+        today: "Generated DAGs don't always pass a natural point where the BU can review them.",
+        app: 'Every change arrives as a PR in your repo. You review it, and the merge decision is yours.',
+        help: 'Name the reviewers for your repos so PRs reach the right people.'
+      },
+      {
+        icon: 'shield-check', color: 'sky', who: 'Security Team', focus: 'Least Privilege',
+        today: 'One shared service account carries write access to hundreds of repos on long-lived credentials.',
+        app: 'Repo-scoped permissions and installation tokens that expire within an hour, with actions attributed to the App.',
+        help: 'Review the requested permissions and token handling with us before the pilot.'
+      },
+      {
+        icon: 'drafting-compass', color: 'amber', who: 'Architects', focus: 'Integrity',
+        today: 'The repo, the artifact and the runtime can each tell a slightly different story.',
+        app: 'Artifact version, PR and deployed commit link together, so what runs traces cleanly back to its source.',
+        help: 'Help us agree the traceability checks we want in place.'
+      }
+    ];
+    const personaGrid = document.getElementById('persona-grid');
+    PERSONAS.forEach((p) => {
+      const c = COLORS[p.color];
+      const card = document.createElement('article');
+      card.className = 'persona-card glass flex flex-col rounded-2xl p-6 ring-1 ring-white/10 transition hover:-translate-y-1 hover:ring-indigo-400/40';
+      card.innerHTML = `
+        <span class="grid h-11 w-11 place-items-center rounded-xl ${c.bg} ${c.text} ring-1 ring-white/10"><i data-lucide="${p.icon}" class="h-5 w-5"></i></span>
+        <p class="mt-4 text-xs uppercase tracking-wider text-slate-500">${p.who}</p>
+        <h2 class="mt-1 text-lg font-semibold text-white">${p.focus}</h2>
+        <div class="mt-4 flex-1 rounded-xl p-4 ring-1 transition persona-state">
+          <p class="persona-label flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide"></p>
+          <p class="persona-today mt-2 text-sm text-slate-300">${p.today}</p>
+          <p class="persona-app mt-2 text-sm text-slate-300">${p.app}</p>
+        </div>
+        <p class="mt-4 flex gap-2 text-sm text-slate-400"><i data-lucide="hand-helping" class="mt-0.5 h-4 w-4 shrink-0 text-indigo-300"></i><span><span class="text-slate-200">How you can help:</span> ${p.help}</span></p>`;
+      personaGrid.appendChild(card);
+    });
+    const personaBtns = document.querySelectorAll('.persona-btn');
+    function setPersonaView(view) {
+      const app = view === 'app';
+      personaGrid.querySelectorAll('.persona-today').forEach((el) => el.classList.toggle('hidden', app));
+      personaGrid.querySelectorAll('.persona-app').forEach((el) => el.classList.toggle('hidden', !app));
+      personaGrid.querySelectorAll('.persona-label').forEach((el) => {
+        el.textContent = app ? 'With the GitHub App' : 'Today';
+        el.className = `persona-label flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide ${app ? 'text-emerald-300' : 'text-slate-400'}`;
+      });
+      personaGrid.querySelectorAll('.persona-state').forEach((el) => {
+        el.className = `mt-4 flex-1 rounded-xl p-4 ring-1 transition persona-state ${app ? 'bg-emerald-500/5 ring-emerald-400/25' : 'bg-slate-900/70 ring-white/5'}`;
+      });
+      setActive(personaBtns, (b) => b.dataset.personaView === view, app ? ['bg-emerald-500', 'text-white'] : ['bg-indigo-500', 'text-white']);
+    }
+    personaBtns.forEach((b) => b.addEventListener('click', () => setPersonaView(b.dataset.personaView)));
+
+    // Slide 5: next steps
+    const NEXT_STEPS = [
+      'Choose a pilot BU and repository together',
+      'Walk through the App permissions with Security',
+      'Run a small batch of migrated DAGs end to end',
+      'Review what we learned and decide on wider rollout as a group'
+    ];
+    const stepsList = document.getElementById('next-steps');
+    NEXT_STEPS.forEach((text, i) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', 'false');
+      btn.className = 'next-step flex w-full items-center gap-3 rounded-xl bg-slate-900/70 px-4 py-3 text-left text-sm text-slate-300 ring-1 ring-white/5 transition hover:ring-indigo-400/40';
+      btn.innerHTML = `<span class="step-num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-800 text-xs font-semibold text-slate-300 ring-1 ring-white/10">${i + 1}</span><span class="flex-1"></span><span class="step-tag hidden rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">Agreed</span>`;
+      btn.children[1].textContent = text;
+      btn.addEventListener('click', () => {
+        const on = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', String(on));
+        btn.classList.toggle('ring-emerald-400/40', on);
+        btn.classList.toggle('bg-emerald-500/5', on);
+        btn.querySelector('.step-tag').classList.toggle('hidden', !on);
+        const num = btn.querySelector('.step-num');
+        num.classList.toggle('bg-emerald-500', on);
+        num.classList.toggle('text-white', on);
+        renderStepsCount();
+      });
+      li.appendChild(btn);
+      stepsList.appendChild(li);
+    });
+    function renderStepsCount() {
+      const agreed = stepsList.querySelectorAll('[aria-pressed="true"]').length;
+      document.getElementById('steps-count').textContent = `${agreed} of ${NEXT_STEPS.length} agreed`;
+    }
+
+    // Slide navigation
+    const slides = document.querySelectorAll('.slide');
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const dotsEl = document.getElementById('dots');
+    slides.forEach((_, i) => {
+      const d = document.createElement('button');
+      d.className = 'dot h-2 rounded-full transition-all';
+      d.setAttribute('aria-label', `Go to slide ${i + 1}`);
+      d.addEventListener('click', () => go(i));
+      dotsEl.appendChild(d);
+    });
+    const SLIDE_IDS = ['use-case', 'why-github', 'solution', 'journey', 'personas', 'verdict'];
+    let current = 0;
+    function go(i) {
+      current = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((s, idx) => s.setAttribute('aria-hidden', String(idx !== current)));
+      setActive(navBtns, (b) => Number(b.dataset.nav) === current, ['bg-indigo-500', 'text-white', 'shadow-sm']);
+      dotsEl.querySelectorAll('.dot').forEach((d, idx) => {
+        d.className = `dot h-2 rounded-full transition-all ${idx === current ? 'w-6 bg-indigo-400' : 'w-2 bg-slate-600 hover:bg-slate-400'}`;
+      });
+      document.getElementById('progress').style.width = `${((current + 1) / slides.length) * 100}%`;
+      document.getElementById('prev').disabled = current === 0;
+      document.getElementById('next').disabled = current === slides.length - 1;
+      if (current !== 3) stopPlay();
+      else requestAnimationFrame(drawRoute);
+      history.replaceState(null, '', `#${SLIDE_IDS[current]}`);
+    }
+    navBtns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.nav))));
+    document.getElementById('prev').addEventListener('click', () => go(current - 1));
+    document.getElementById('next').addEventListener('click', () => go(current + 1));
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, textarea, [role=region]')) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') go(current + 1);
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(current - 1);
+    });
+
+    if (window.lucide) lucide.createIcons();
+    pickLayer(FAULTY);
+    problemStage.dataset.mode = document.querySelector('input[name=mode]:checked').value;
+    setView('both');
+    renderStory();
+    selectStep(0);
+    setPersonaView('app');
+    renderStepsCount();
+    go(Math.max(0, SLIDE_IDS.indexOf(location.hash.slice(1))));
+    addEventListener('load', () => {
+      drawRoute();
+      new ResizeObserver(drawRoute).observe(journeyMap);
+      document.fonts?.ready.then(drawRoute);
+      setTimeout(() => {
+        const styled = getComputedStyle(document.querySelector('header')).position === 'fixed';
+        if (!styled || !window.lucide) document.getElementById('cdn-note').style.display = 'block';
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
