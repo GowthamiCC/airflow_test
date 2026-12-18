@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full" style="background:#020617;color-scheme:dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub App Migration Pipeline — Problem · Solution · Journey · Personas · Verdict</title>
+  <meta name="claude:search" content="An interactive dark-themed slide deck proposing a GitHub App for a DAG migration pipeline, with six tabs: Problem, Solution, Journey, Access, Personas and Verdict. Viewers step through animated diagrams, ship sample releases, play a pipeline journey, compare two ways of setting up application team repos and their AD group access, and mark next steps as agreed. It resembles an architecture proposal or decision deck.">
+
+  <!-- Pinned versions, checked by hash before the browser uses them. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.93.0/dist/umd/lucide.min.js" integrity="sha384-qtVFwsr5CzXJTMAChG2KHr7EMX9ABYwMac+D+A0XOoUeW762f8c4xsBe7warhUSP" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/mona-sans@5.3.1/wdth.css" integrity="sha384-hbKXf5FzStuCebMulCVXp7VDH5M386TbTkQqbhtoR0Lom6UhX7XF4AQ10XVjnbU/" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/monaspace-neon@5.3.1/latin-400.css" integrity="sha384-Os6hQY9VJUIg6CVmXEQn0f/4JwCk6UKC3nUtz4B/9p/wx4E8MkoPTsdthRdu+FEK" crossorigin="anonymous">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "Monaspace Neon", ui-monospace, "SF Mono", Menlo, monospace;
+      --animate-flow: flow 1s linear infinite;
+      @keyframes flow { to { background-position: 24px 0; } }
+    }
+  </style>
+  <style>
+    h1 { font-stretch: 112%; text-wrap: balance; }
+    p { text-wrap: pretty; }
+    .slide { transition: opacity .5s ease, transform .5s ease; }
+    .slide[aria-hidden="true"] { opacity: 0; transform: translateY(16px); pointer-events: none; visibility: hidden; }
+    .slide[aria-hidden="false"] { opacity: 1; transform: none; visibility: visible; }
+    .dash-flow { background-image: linear-gradient(90deg, currentColor 50%, transparent 0); background-size: 12px 2px; background-repeat: repeat-x; }
+    .glass { background: linear-gradient(180deg, rgba(30,41,59,.72), rgba(15,23,42,.72)); backdrop-filter: blur(8px); }
+    .tip { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+    .has-tip:hover .tip, .has-tip:focus-visible .tip { opacity: 1; }
+    .facts { display: grid; grid-template-columns: 5.5rem 1fr; gap: .375rem 1rem; font-size: .9rem; }
+    .facts dt { color: #94a3b8; }
+
+    /* Cake: each layer is baked by one recipe line */
+    .layer { transition: transform .28s cubic-bezier(.2,.8,.3,1); }
+    .layer .sponge { fill: #475569; transition: fill .28s; }
+    .layer .crumb  { fill: #64748b; transition: fill .28s; }
+    .layer text    { fill: #94a3b8; font-size: 14px; transition: fill .28s; }
+    .layer line    { stroke: #475569; transition: stroke .28s; }
+    .layer .unknown { display: none; }
+    [data-mode="keep"] .layer.on { transform: translateX(-14px); }
+    [data-mode="keep"] .layer.on .sponge { fill: #6366f1; }
+    [data-mode="keep"] .layer.on .crumb  { fill: #a5b4fc; }
+    [data-mode="keep"] .layer.on text    { fill: #fff; font-weight: 650; }
+    [data-mode="keep"] .layer.on line    { stroke: #a5b4fc; }
+    [data-mode="skip"] .layer .known   { display: none; }
+    [data-mode="skip"] .layer .unknown { display: inline; }
+    [data-mode="skip"] .layer.faulty .sponge { fill: #e11d48; }
+    [data-mode="skip"] .layer.faulty .crumb  { fill: #fda4af; }
+    [data-mode="skip"] .layer.faulty text    { fill: #fda4af; font-weight: 650; }
+    [data-mode="skip"] .layer.faulty line    { stroke: #fda4af; }
+    .recipe-line[aria-pressed="true"] { background: #312e81; border-color: #a5b4fc; }
+
+    /* Request-changes loop on the journey map */
+    #route-reject { opacity: .45; transition: opacity .3s, stroke-width .3s; }
+    #route-reject.on { opacity: 1; stroke-width: 3.5; animation: loop-back .9s linear infinite; }
+    @keyframes loop-back { to { stroke-dashoffset: -16; } }
+
+    /* Config file (source of truth) is a folded document; the DAG (deployable artifact) is a hexagon */
+    .doc { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+    .hex { clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%); }
+    .edge { fill: none; stroke-width: 2.5; opacity: .28; transition: opacity .3s; }
+    .edge.done { opacity: 1; stroke-dasharray: 8 6; animation: edge-flow 1s linear infinite; }
+    @keyframes edge-flow { to { stroke-dashoffset: -14; } }
+    .edge-chip { opacity: .4; transition: opacity .3s; }
+    .edge-chip.done { opacity: 1; }
+
+    /* A release travels down each route when someone ships one */
+    @keyframes arrive { 0% { transform: scale(1); } 45% { transform: scale(1.16); } 100% { transform: scale(1); } }
+    .shipping .node > span:first-child { animation: arrive .34s ease both; animation-delay: calc(var(--n) * 130ms); }
+
+    /* Repo access: setup steps light up in turn, people changes travel down each lane */
+    .astep { transition: opacity .35s; }
+    .astep[data-state="idle"] { opacity: .35; }
+    .astep-dot { background: #0f172a; color: #64748b; box-shadow: 0 0 0 2px rgb(255 255 255 / .12); transition: background-color .3s, color .3s, transform .3s, box-shadow .3s; }
+    .astep[data-state="active"] .astep-dot { transform: scale(1.12); }
+    [data-route="a"] .astep:not([data-state="idle"]) .astep-dot { background: #4c0519; color: #fda4af; box-shadow: 0 0 0 2px #fb7185; }
+    [data-route="b"] .astep:not([data-state="idle"]) .astep-dot { background: #022c22; color: #6ee7b7; box-shadow: 0 0 0 2px #34d399; }
+    [data-route="a"] .astep[data-state="active"] .astep-dot { box-shadow: 0 0 0 2px #fb7185, 0 0 0 8px rgb(251 113 133 / .18); }
+    [data-route="b"] .astep[data-state="active"] .astep-dot { box-shadow: 0 0 0 2px #34d399, 0 0 0 8px rgb(52 211 153 / .18); }
+    .rail-fill { height: calc((100% - 2.5rem) * var(--p, 1)); transition: height .7s ease; }
+    .sim-fill { width: calc((100% - 7rem) * var(--p, 0)); transition: width .6s ease, background-color .3s; background: #818cf8; }
+    .sim-fill::after { content: ""; position: absolute; right: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: inherit; box-shadow: 0 0 12px 3px currentColor; color: #818cf8; }
+    .sim-bad .sim-fill { background: #fb7185; }
+    .sim-bad .sim-fill::after { color: #fb7185; }
+    .sim-orb { background: #0f172a; color: #64748b; box-shadow: 0 0 0 2px rgb(255 255 255 / .12); transition: background-color .3s, color .3s, transform .3s, box-shadow .3s; }
+    .sim-node[data-state="active"] .sim-orb { transform: scale(1.15); }
+    .sim-node[data-state="active"] .sim-orb, .sim-node[data-state="done"] .sim-orb { background: #1e1b4b; color: #c7d2fe; box-shadow: 0 0 0 2px #818cf8; }
+    .sim-node[data-state="stuck"] .sim-orb { background: #451a03; color: #fcd34d; box-shadow: 0 0 0 2px #f59e0b; animation: stuck 1s ease-in-out infinite; }
+    .sim-node[data-state="bad"] .sim-orb { background: #4c0519; color: #fda4af; box-shadow: 0 0 0 2px #fb7185; }
+    @keyframes stuck { 50% { box-shadow: 0 0 0 2px #f59e0b, 0 0 0 9px rgb(245 158 11 / .2); } }
+    .sim-cap { opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+    .sim-node:not([data-state="idle"]) .sim-cap { opacity: 1; transform: none; }
+    .sim-node[data-state="stuck"] .sim-cap { color: #fcd34d; }
+    .sim-node[data-state="bad"] .sim-cap { color: #fda4af; font-weight: 600; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .slide[aria-hidden="false"] .reveal { animation: rise .5s ease both; animation-delay: calc(var(--i, 0) * 90ms + 150ms); }
+
+    /* The new-repo moment stands out in both setups */
+    [data-route] .astep-create:not([data-state="idle"]) .astep-dot { background: #fcd34d; color: #451a03; box-shadow: 0 0 0 2px #fcd34d; }
+    [data-route] .astep-create[data-state="active"] .astep-dot { animation: newrepo 1.1s ease-out infinite; }
+    .astep-create[data-state="active"] .new-badge { animation: pop .5s cubic-bezier(.2,.9,.3,1.4) both; }
+    .astep-create[data-state="active"] .create-panel { background: rgb(251 191 36 / .2); }
+    .create-panel { transition: background-color .3s; }
+    @keyframes newrepo { 0% { box-shadow: 0 0 0 2px #fcd34d, 0 0 0 0 rgb(252 211 77 / .55); } 100% { box-shadow: 0 0 0 2px #fcd34d, 0 0 0 16px rgb(252 211 77 / 0); } }
+    @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+    .new-repo-icon { animation: newrepo-tile 2.4s ease-out infinite; }
+    @keyframes newrepo-tile { 0% { box-shadow: 0 0 0 0 rgb(252 211 77 / .5); } 70%, 100% { box-shadow: 0 0 0 14px rgb(252 211 77 / 0); } }
+
+    .cdn-note { display: none; position: fixed; inset: 0 0 auto 0; z-index: 60; margin: 0; padding: 1rem; background: #4c0519; color: #fff; font: 1rem/1.5 system-ui, sans-serif; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="h-full bg-slate-950 text-slate-200 font-sans antialiased overflow-hidden">
+  <p class="cdn-note" id="cdn-note">This page can't reach cdn.jsdelivr.net, so its styling or icons are missing. Open it on a network that allows that address.</p>
+  <div class="pointer-events-none fixed inset-0 z-0">
+    <div class="absolute -top-40 -left-40 h-[32rem] w-[32rem] rounded-full bg-indigo-600/20 blur-3xl"></div>
+    <div class="absolute bottom-0 right-0 h-[28rem] w-[28rem] rounded-full bg-emerald-500/10 blur-3xl"></div>
+  </div>
+
+  <!-- Navigation -->
+  <header class="fixed inset-x-0 top-0 z-30 border-b border-white/5 bg-slate-950/70 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-400/30">
+          <i data-lucide="git-pull-request" class="h-4 w-4"></i>
+        </span>
+        <span class="hidden text-sm font-semibold tracking-tight text-white sm:inline">GitHub App Migration Pipeline</span>
+      </div>
+      <nav aria-label="Sections" class="flex items-center gap-1 rounded-full bg-slate-900/80 p-1 ring-1 ring-white/10">
+        <button data-nav="0" class="nav-btn rounded-full px-3 py-1.5 text-xs font-medium sm:px-4 sm:text-sm">Problem</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 text-slate-600 sm:block"></i>
+        <button data-nav="1" class="nav-btn rounded-full px-3 py-1.5 text-xs font-medium sm:px-4 sm:text-sm">Solution</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 text-slate-600 sm:block"></i>
+        <button data-nav="2" class="nav-btn rounded-full px-3 py-1.5 text-xs font-medium sm:px-4 sm:text-sm">Journey</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 text-slate-600 sm:block"></i>
+        <button data-nav="3" class="nav-btn rounded-full px-3 py-1.5 text-xs font-medium sm:px-4 sm:text-sm">Access</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 text-slate-600 sm:block"></i>
+        <button data-nav="4" class="nav-btn rounded-full px-3 py-1.5 text-xs font-medium sm:px-4 sm:text-sm">Personas</button>
+        <i data-lucide="chevron-right" class="hidden h-3.5 w-3.5 text-slate-600 sm:block"></i>
+        <button data-nav="5" class="nav-btn rounded-full px-3 py-1.5 text-xs font-medium sm:px-4 sm:text-sm">Verdict</button>
+      </nav>
+      <div class="hidden items-center gap-1 text-xs text-slate-500 md:flex">
+        <kbd class="rounded-sm border border-white/10 px-1.5 py-0.5">←</kbd><kbd class="rounded-sm border border-white/10 px-1.5 py-0.5">→</kbd> to navigate
+      </div>
+    </div>
+    <div class="h-0.5 bg-white/5"><div id="progress" class="h-full bg-linear-to-r from-indigo-500 to-emerald-400 transition-all duration-500" style="width:16.67%"></div></div>
+  </header>
+
+  <main class="relative z-10 h-full">
+    <!-- ============ SLIDE 1: THE PROBLEM ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="false" aria-label="The Problem">
+      <div id="problem-stage" class="group mx-auto max-w-7xl px-4 sm:px-6" data-mode="keep">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">01 · The Problem</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">Every cake needs its recipe</h1>
+        <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Picture a bakery. Customers get the <span class="text-slate-200">cake</span>, but the bakers rely on the <span class="text-slate-200">recipe</span> to check it, improve it and bake it again. Our migration produces both: a standardized YAML config is the recipe, and the Final Python DAG baked from it is the cake. GitHub keeps the recipe; Artifactory stores the cake.</p>
+
+        <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p class="text-sm text-slate-400">Pick a line of the config to see which layer of the cake it bakes. Then try skipping the recipe.</p>
+          <fieldset class="flex w-full shrink-0 rounded-full bg-slate-900 p-1 ring-1 ring-white/10 sm:w-fit">
+            <legend class="sr-only">What the migration delivers</legend>
+            <label class="flex-1 cursor-pointer rounded-full px-4 py-1.5 text-center text-sm font-medium whitespace-nowrap text-slate-400 transition hover:text-white has-checked:bg-emerald-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-indigo-300">
+              <input class="sr-only" type="radio" name="mode" value="keep" checked>Keep the recipe
+            </label>
+            <label class="flex-1 cursor-pointer rounded-full px-4 py-1.5 text-center text-sm font-medium whitespace-nowrap text-slate-400 transition hover:text-white has-checked:bg-rose-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-indigo-300">
+              <input class="sr-only" type="radio" name="mode" value="skip">Skip the recipe
+            </label>
+          </fieldset>
+        </div>
+
+        <div class="mt-5 grid overflow-hidden rounded-2xl ring-1 ring-white/10 lg:grid-cols-2">
+          <!-- GitHub: the recipe -->
+          <div class="flex min-w-0 flex-col bg-slate-800/60 p-5 sm:p-6">
+            <div class="flex items-center gap-3">
+              <span class="doc grid h-11 w-9 shrink-0 place-items-center bg-amber-300 text-[9px] font-bold text-amber-950">YAML</span>
+              <div>
+                <p class="text-xs uppercase tracking-wider text-slate-500">GitHub · How and why</p>
+                <h2 class="text-xl font-semibold text-white">The Recipe <span class="text-base font-normal text-slate-400">· Standardized YAML config</span></h2>
+              </div>
+            </div>
+
+            <div class="mt-4 flex-1">
+              <div id="recipe" class="grid gap-1.5 group-data-[mode=skip]:hidden">
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="0" aria-pressed="false"><code class="block font-mono text-[0.8rem] text-amber-100 wrap-anywhere">schedule: "15 6 * * 1-5"</code><span class="text-sm text-slate-400">Start at 06:15 on weekdays</span></button>
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="1" aria-pressed="false"><code class="block font-mono text-[0.8rem] text-amber-100 wrap-anywhere">tasks: [extract, load, cleanup]</code><span class="text-sm text-slate-400">Load waits for Extract, Cleanup waits for Load</span></button>
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="2" aria-pressed="true"><code class="block font-mono text-[0.8rem] text-amber-100 wrap-anywhere">retries: 1</code><span class="text-sm text-slate-400">If Load fails, try it once more</span></button>
+                <button class="recipe-line rounded-lg border border-transparent bg-slate-950/50 px-3.5 py-2 text-left transition-colors hover:border-white/15" data-layer="3" aria-pressed="false"><code class="block font-mono text-[0.8rem] text-amber-100 wrap-anywhere">timeout_minutes: 30</code><span class="text-sm text-slate-400">Stop Load if it runs past 30 minutes</span></button>
+              </div>
+              <div class="hidden h-full min-h-52 flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-400/50 px-6 text-center group-data-[mode=skip]:flex">
+                <i data-lucide="file-x" class="size-9 text-rose-300"></i>
+                <p class="mt-3 text-lg font-semibold text-white">No recipe to read</p>
+                <p class="mt-1 max-w-[38ch] text-slate-400">The team only has the finished DAG. There's no config to read, review or change.</p>
+              </div>
+            </div>
+
+            <dl class="facts mt-5 border-t border-white/10 pt-4">
+              <dt>Serves</dt><dd>People and governance</dd>
+              <dt>Holds</dt><dd>The YAML config, its history and who approved it</dd>
+              <dt>Answers</dt><dd>Why does it do that, and who agreed?</dd>
+            </dl>
+          </div>
+
+          <!-- Artifactory: the cake -->
+          <div class="flex min-w-0 flex-col border-t border-white/10 bg-slate-900/80 p-5 sm:p-6 lg:border-t-0 lg:border-l">
+            <div class="flex items-center gap-3">
+              <span class="hex grid h-10 w-12 shrink-0 place-items-center bg-cyan-300 text-[9px] font-bold text-cyan-950">DAG</span>
+              <div>
+                <p class="text-xs uppercase tracking-wider text-slate-500">Artifactory · What runs</p>
+                <h2 class="text-xl font-semibold text-white">The Baked Cake <span class="text-base font-normal text-slate-400">· Final Python DAG</span></h2>
+              </div>
+            </div>
+            <div class="flex flex-1 items-center justify-center py-2">
+              <svg id="cake" viewBox="14 0 366 286" class="w-full max-w-[24rem]" role="img" aria-label="A four-layer cake standing for the Final Python DAG, version 1.0.0. Each layer comes from one line of the config, baked with the platform templates."></svg>
+            </div>
+            <dl class="facts border-t border-white/10 pt-4">
+              <dt>Serves</dt><dd>Machines and deployment</dd>
+              <dt>Holds</dt><dd>The Final Python DAG, one per version</dd>
+              <dt>Baked by</dt><dd>CI, from the config plus platform templates</dd>
+              <dt>Answers</dt><dd>Which version is running right now?</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div aria-live="polite" class="mt-4">
+          <p class="flex items-start gap-3 group-data-[mode=skip]:hidden"><i data-lucide="circle-check" class="mt-0.5 size-5 shrink-0 text-emerald-400"></i><span><strong class="font-semibold text-emerald-300">When Load fails at 06:15,</strong> the team opens the config, changes one line, has it reviewed, and CI bakes the next DAG version.</span></p>
+          <p class="hidden items-start gap-3 group-data-[mode=skip]:flex"><i data-lucide="triangle-alert" class="mt-0.5 size-5 shrink-0 text-rose-400"></i><span><strong class="font-semibold text-rose-300">When Load fails at 06:15,</strong> the team has a DAG that runs but is hard to change with confidence, and little record of why it was built that way.</span></p>
+        </div>
+
+        <div class="mt-5 flex items-center gap-3 rounded-xl bg-indigo-500/10 px-4 py-3 ring-1 ring-indigo-400/30">
+          <i data-lucide="quote" class="size-5 shrink-0 text-indigo-300"></i>
+          <p class="text-sm text-indigo-100 sm:text-base"><strong>If we skip the recipe, the cake is much harder to fix.</strong> Artifactory does its job well; it just isn't designed to carry review and ownership on its own.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 2: THE SOLUTION ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="The Solution">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">02 · The Solution</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">Static Archive <span class="text-slate-500">or</span> Living Source of Truth</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Same config, same CI, same Artifactory. The difference is whether GitHub sits beside the path to production or on it. Ship the same releases down both routes and compare what the repo's config says with what production runs.</p>
+          </div>
+          <div role="tablist" aria-label="Comparison view" class="inline-flex self-start rounded-full bg-slate-900 p-1 ring-1 ring-white/10 lg:self-auto">
+            <button role="tab" data-view="both" class="view-btn rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap">Side by side</button>
+            <button role="tab" data-view="a" class="view-btn rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap">Static Archive</button>
+            <button role="tab" data-view="b" class="view-btn rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap">Source of Truth</button>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button id="ship" class="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400"><i data-lucide="send" class="size-4"></i><span id="ship-label">Ship the next release</span></button>
+          <span id="ship-count" class="text-sm text-slate-400" aria-live="polite"></span>
+        </div>
+
+        <div id="compare-grid" class="mt-6 grid gap-5 lg:grid-cols-2">
+          <!-- Side A -->
+          <article id="route-a" class="flex min-w-0 flex-col glass rounded-2xl p-6 ring-1 ring-rose-400/30">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-rose-500/10 text-rose-300 ring-1 ring-rose-400/30"><i data-lucide="archive" class="size-5"></i></span>
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-rose-300/80">Side A</p>
+                  <h2 class="text-lg font-semibold text-white">The Static Archive</h2>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 ring-1 ring-rose-400/30"><i data-lucide="unlink" class="size-3.5"></i>Drifts over time</span>
+            </div>
+
+            <ol class="mt-6 flex items-start" aria-label="Route: YAML config, CI pipeline, Artifactory, production. GitHub is not on the route.">
+              <li class="node w-16 shrink-0 text-center" style="--n:0"><span class="doc mx-auto grid h-11 w-9 place-items-center bg-amber-300 text-[9px] font-bold text-amber-950">YAML</span><span class="mt-2 block text-xs text-slate-400">Config</span></li>
+              <li aria-hidden="true" class="mt-5 h-0.5 flex-1 text-amber-400/70 dash-flow animate-flow"></li>
+              <li class="node w-16 shrink-0 text-center" style="--n:1"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-violet-950 ring-1 ring-violet-400/40"><i data-lucide="workflow" class="size-5 text-violet-300"></i></span><span class="mt-2 block text-xs text-slate-400">CI</span></li>
+              <li aria-hidden="true" class="mt-5 h-0.5 flex-1 text-cyan-400/70 dash-flow animate-flow"></li>
+              <li class="node w-16 shrink-0 text-center" style="--n:2"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-slate-800 ring-1 ring-cyan-400/30"><i data-lucide="package" class="size-5 text-cyan-300"></i></span><span class="mt-2 block text-xs text-slate-400">Artifactory</span></li>
+              <li aria-hidden="true" class="mt-5 h-0.5 flex-1 text-cyan-400/70 dash-flow animate-flow"></li>
+              <li class="node w-16 shrink-0 text-center" style="--n:3"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-slate-800 ring-1 ring-white/10"><i data-lucide="server-cog" class="size-5 text-sky-300"></i></span><span class="mt-2 block text-xs text-slate-400">Production</span></li>
+            </ol>
+
+            <p class="mt-5 flex items-center gap-2.5 rounded-lg border border-dashed border-rose-400/50 px-3.5 py-2.5 text-sm"><i data-lucide="git-branch" class="size-4 shrink-0 text-rose-300"></i><span>The GitHub repo sits off the route. Its config still shows <strong class="font-semibold text-white">1.0.0</strong>.</span></p>
+
+            <table class="mt-5 w-full text-left text-sm">
+              <thead><tr class="text-slate-500"><th scope="col" class="pb-1.5 font-normal">Setting</th><th scope="col" class="pb-1.5 font-normal">The repo says</th><th scope="col" class="pb-1.5 font-normal">Production runs</th></tr></thead>
+              <tbody id="table-a"></tbody>
+            </table>
+            <p id="last-a" class="mt-3 text-sm text-slate-400"></p>
+
+            <div class="mt-auto pt-5">
+              <div class="rounded-xl bg-rose-500/5 p-4 ring-1 ring-rose-400/20">
+                <p class="flex items-center gap-2 font-semibold text-rose-200"><i data-lucide="ghost" class="size-4"></i>Debugging ghosts</p>
+                <p class="mt-1 text-sm text-slate-400">When a job fails, the engineer opens a repo that isn't quite what's running, and approvals become harder to evidence.</p>
+              </div>
+            </div>
+          </article>
+
+          <!-- Side B -->
+          <article id="route-b" class="flex min-w-0 flex-col glass rounded-2xl p-6 ring-1 ring-emerald-400/30">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/30"><i data-lucide="sprout" class="size-5"></i></span>
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-emerald-300/80">Side B</p>
+                  <h2 class="text-lg font-semibold text-white">The Living Source of Truth</h2>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30"><i data-lucide="link" class="size-3.5"></i>Stays in sync</span>
+            </div>
+
+            <!-- One config forks into governance (top) and build (bottom), then both meet at production -->
+            <div class="mt-7 grid grid-cols-[4rem_0.75rem_1fr_4rem_1fr_4rem_1fr_0.75rem_4rem] grid-rows-[76px_76px] items-start gap-y-3" role="img" aria-label="Route: the YAML config forks. Governance path: GitHub App, then review and merge. Build path: CI, then Artifactory. Both meet at production, which deploys the approved DAG version from Artifactory.">
+              <div class="node col-start-1 row-span-2 row-start-1 mt-[44px] text-center" style="--n:0"><span class="doc mx-auto grid h-11 w-9 place-items-center bg-amber-300 text-[9px] font-bold text-amber-950">YAML</span><span class="mt-2 block text-xs text-slate-400">Config</span></div>
+              <div aria-hidden="true" class="col-start-2 row-span-2 row-start-1 mt-[22px] h-[88px] rounded-l-lg border-y-2 border-l-2 border-amber-400/60"></div>
+
+              <div aria-hidden="true" class="relative col-start-3 row-start-1 mt-[22px] h-0.5 text-amber-400/70 dash-flow animate-flow"><span class="absolute -top-4 left-1 text-[10px] font-semibold tracking-wide whitespace-nowrap text-amber-200/70 uppercase">Governance</span></div>
+              <div class="node col-start-4 row-start-1 text-center" style="--n:1"><span class="mx-auto grid size-11 place-items-center rounded-full border-2 border-dashed border-indigo-400/70 bg-indigo-950"><i data-lucide="git-pull-request-arrow" class="size-5 text-indigo-200"></i></span><span class="mt-1.5 block text-[11px] leading-tight text-slate-400">GitHub App</span></div>
+              <div aria-hidden="true" class="col-start-5 row-start-1 mt-[22px] h-0.5 text-amber-400/70 dash-flow animate-flow"></div>
+              <div class="node col-start-6 row-start-1 text-center" style="--n:2"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-emerald-950 ring-1 ring-emerald-400/40"><i data-lucide="user-check" class="size-5 text-emerald-300"></i></span><span class="mt-1.5 block text-[11px] leading-tight text-slate-400">Review &amp; merge</span></div>
+              <div aria-hidden="true" class="col-start-7 row-start-1 mt-[22px] h-0.5 text-emerald-400/80 dash-flow animate-flow"></div>
+
+              <div aria-hidden="true" class="relative col-start-3 row-start-2 mt-[22px] h-0.5 text-amber-400/70 dash-flow animate-flow"><span class="absolute -top-4 left-1 text-[10px] font-semibold tracking-wide whitespace-nowrap text-cyan-200/70 uppercase">Build</span></div>
+              <div class="node col-start-4 row-start-2 text-center" style="--n:1"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-violet-950 ring-1 ring-violet-400/40"><i data-lucide="workflow" class="size-5 text-violet-300"></i></span><span class="mt-1.5 block text-[11px] leading-tight text-slate-400">CI</span></div>
+              <div aria-hidden="true" class="col-start-5 row-start-2 mt-[22px] h-0.5 text-cyan-400/70 dash-flow animate-flow"></div>
+              <div class="node col-start-6 row-start-2 text-center" style="--n:2"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-slate-800 ring-1 ring-cyan-400/30"><i data-lucide="package" class="size-5 text-cyan-300"></i></span><span class="mt-1.5 block text-[11px] leading-tight text-slate-400">Artifactory</span></div>
+              <div aria-hidden="true" class="col-start-7 row-start-2 mt-[22px] h-0.5 text-cyan-400/70 dash-flow animate-flow"></div>
+
+              <div aria-hidden="true" class="col-start-8 row-span-2 row-start-1 mt-[22px] h-[88px] rounded-r-lg border-y-2 border-r-2 border-t-emerald-400/80 border-r-slate-500/60 border-b-cyan-400/70"></div>
+              <div class="node col-start-9 row-span-2 row-start-1 mt-[44px] text-center" style="--n:3"><span class="mx-auto grid size-11 place-items-center rounded-xl bg-sky-950 ring-1 ring-sky-400/40"><i data-lucide="server-cog" class="size-5 text-sky-300"></i></span><span class="mt-2 block text-xs text-slate-400">Production</span></div>
+            </div>
+
+            <p class="mt-3 flex items-center gap-2.5 rounded-lg border border-emerald-400/50 px-3.5 py-2.5 text-sm"><i data-lucide="git-merge" class="size-4 shrink-0 text-emerald-300"></i><span>The merge updates the repo's config to <strong id="repo-b" class="font-semibold text-white"></strong> and authorizes production to pull that DAG version from Artifactory.</span></p>
+
+            <table class="mt-5 w-full text-left text-sm">
+              <thead><tr class="text-slate-500"><th scope="col" class="pb-1.5 font-normal">Setting</th><th scope="col" class="pb-1.5 font-normal">The repo says</th><th scope="col" class="pb-1.5 font-normal">Production runs</th></tr></thead>
+              <tbody id="table-b"></tbody>
+            </table>
+            <p id="last-b" class="mt-3 text-sm text-slate-400"></p>
+
+            <div class="mt-auto pt-5">
+              <div class="rounded-xl bg-emerald-500/5 p-4 ring-1 ring-emerald-400/20">
+                <p class="flex items-center gap-2 font-semibold text-emerald-200"><i data-lucide="refresh-cw" class="size-4"></i>Repo and production stay aligned</p>
+                <p class="mt-1 text-sm text-slate-400">Each release is a merged pull request, and production pulls exactly the DAG version that was approved. The repo reflects what runs, and every release has a named approver.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 3: THE JOURNEY ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="The Journey">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">03 · The Journey</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">One config, two paths, one approval</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Every job starts as one standardized YAML config. Path A bakes it into the deployable DAG; Path B puts it in front of the people who own it. Production only moves when the App Lead approves, and it pulls exactly the DAG version that was approved. Hover a stop for the headline, click it for the detail, or press play.</p>
+          </div>
+          <button id="journey-play" class="inline-flex items-center gap-2 self-start rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 lg:self-auto">
+            <i data-lucide="play" class="size-4 play-icon"></i><i data-lucide="pause" class="hidden size-4 pause-icon"></i><span>Play journey</span>
+          </button>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-300" aria-label="Legend">
+          <span class="flex items-center gap-2"><span class="doc inline-grid h-7 w-6 place-items-center bg-amber-300 text-[8px] font-bold text-amber-950">YAML</span>Config file · source of truth</span>
+          <span class="flex items-center gap-2"><span class="hex inline-grid h-6 w-8 place-items-center bg-cyan-300 text-[8px] font-bold text-cyan-950">DAG</span>Python DAG · deployable artifact</span>
+          <span class="flex items-center gap-2"><span class="h-0.5 w-6 bg-emerald-400"></span>Approval · authorizes deployment</span>
+          <span class="flex items-center gap-2"><span class="w-6 border-t-2 border-dashed border-rose-400"></span>Changes requested</span>
+        </div>
+
+        <!-- Two parallel paths from one source: governance above, build below -->
+        <div id="journey-map" class="relative mt-5 lg:h-[520px]">
+          <div class="absolute inset-0 hidden overflow-hidden rounded-2xl ring-1 ring-white/10 lg:block" aria-hidden="true">
+            <div class="relative h-[260px] bg-slate-800/50"><span class="absolute top-[30px] left-[13rem] text-xs font-semibold tracking-[.18em] text-amber-200/80 uppercase">Path B · Governance · “The Recipe”</span></div>
+            <div class="relative h-[260px] bg-slate-900/80"><span class="absolute bottom-3 left-[13rem] text-xs font-semibold tracking-[.18em] text-cyan-200/80 uppercase">Path A · Build · “The Cake”</span></div>
+          </div>
+          <svg id="journey-svg" class="pointer-events-none absolute inset-0 hidden size-full lg:block" aria-hidden="true">
+            <defs>
+              <marker id="arrow-config" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#fbbf24"></path></marker>
+              <marker id="arrow-dag" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#22d3ee"></path></marker>
+              <marker id="arrow-pr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#818cf8"></path></marker>
+              <marker id="arrow-approve" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#34d399"></path></marker>
+              <marker id="arrow-reject" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#fb7185"></path></marker>
+            </defs>
+            <path id="route-reject" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="8 8" marker-end="url(#arrow-reject)"></path>
+          </svg>
+          <span id="chip-reject" class="pointer-events-none absolute z-10 hidden -translate-1/2 rounded-full bg-rose-950 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-rose-200 ring-1 ring-rose-400/50 lg:inline-flex" aria-hidden="true">Changes requested: fix the config and run both paths again</span>
+          <ol id="journey-steps" class="grid gap-4 sm:grid-cols-2 lg:block lg:h-full"></ol>
+        </div>
+
+        <!-- Detail panel -->
+        <div id="journey-detail" class="mt-8 glass rounded-2xl p-6 ring-1 ring-white/10 transition">
+          <div class="flex flex-col gap-6 lg:flex-row">
+            <div class="lg:w-1/3">
+              <p id="jd-step" class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300"></p>
+              <h2 id="jd-title" class="mt-1 text-2xl font-semibold text-white"></h2>
+              <p id="jd-role" class="mt-1 text-slate-400"></p>
+            </div>
+            <div class="grid flex-1 gap-4 sm:grid-cols-3">
+              <div class="rounded-xl bg-slate-900/70 p-4 ring-1 ring-white/5">
+                <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><i data-lucide="activity" class="h-4 w-4 text-indigo-300"></i>What happens</p>
+                <p id="jd-what" class="mt-2 text-sm text-slate-300"></p>
+              </div>
+              <div class="rounded-xl bg-slate-900/70 p-4 ring-1 ring-white/5">
+                <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><i data-lucide="shield-check" class="h-4 w-4 text-emerald-300"></i>Control</p>
+                <p id="jd-control" class="mt-2 text-sm text-slate-300"></p>
+              </div>
+              <div class="rounded-xl bg-slate-900/70 p-4 ring-1 ring-white/5">
+                <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><i data-lucide="file-check" class="h-4 w-4 text-amber-300"></i>Evidence left behind</p>
+                <p id="jd-evidence" class="mt-2 text-sm text-slate-300"></p>
+              </div>
+            </div>
+          </div>
+          <div id="jd-decision" class="mt-5 flex-wrap items-center gap-3 border-t border-white/10 pt-4" style="display:none">
+            <p class="mr-1 text-sm text-slate-400">What does the App Lead decide?</p>
+            <button id="decide-approve" type="button" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"><i data-lucide="git-merge" class="size-4"></i>Approve and merge</button>
+            <button id="decide-reject" type="button" class="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-rose-500"><i data-lucide="undo-2" class="size-4"></i>Request changes</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 4: REPO ACCESS ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="Repo Access">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">04 · Repo Access</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">Every app team gets a <span class="text-amber-300">new repo</span>. Who creates it, and who gets the keys?</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">The GitHub App writes a branch and pull request into each application team's new repo, and the team's own people need to read and write there too. There are two ways to set that up. Play both to see how each one reaches a new repo that's ready for its first pull request.</p>
+          </div>
+          <button id="access-play" class="inline-flex shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 lg:self-auto">
+            <i data-lucide="play" class="size-4 play-icon"></i><i data-lucide="pause" class="hidden size-4 pause-icon"></i><span>Play both setups</span>
+          </button>
+        </div>
+
+        <!-- Shared starting point: a brand-new repo -->
+        <div class="reveal mt-6 flex flex-col gap-4 rounded-2xl bg-amber-400/10 p-5 ring-1 ring-amber-300/40 sm:flex-row sm:items-center" style="--i:0">
+          <span class="new-repo-icon relative grid size-14 shrink-0 place-items-center rounded-2xl bg-amber-300 text-amber-950">
+            <i data-lucide="folder-plus" class="size-7"></i>
+            <span aria-hidden="true" class="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-white text-amber-600"><i data-lucide="sparkles" class="size-3"></i></span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-lg font-semibold text-white sm:text-xl">Both approaches start the same way: a brand-new repository for each application team.</p>
+            <p class="mt-1 text-sm text-amber-100/80">It holds the team's YAML configs, receives the GitHub App's pull requests, and is protected so only the App Lead can merge. The only difference is <strong class="font-semibold text-white">who creates it</strong>.</p>
+          </div>
+          <div class="flex shrink-0 gap-2 text-xs font-medium">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1.5 text-rose-200 ring-1 ring-rose-400/40">A · App team creates it</span>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-emerald-200 ring-1 ring-emerald-400/40">B · Platform creates it</span>
+          </div>
+        </div>
+
+        <div class="mt-5 grid gap-5 lg:grid-cols-2">
+          <!-- Approach A -->
+          <article class="reveal flex min-w-0 flex-col glass rounded-2xl p-6 ring-1 ring-rose-400/30" style="--i:0">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-rose-500/10 text-rose-300 ring-1 ring-rose-400/30"><i data-lucide="folder-plus" class="size-5"></i></span>
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-rose-300/80">Approach A</p>
+                  <h2 class="text-lg font-semibold text-white">The app team creates its own repo</h2>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 ring-1 ring-rose-400/30"><i data-lucide="zap" class="size-3.5"></i>Self-service</span>
+            </div>
+            <ol id="steps-a" data-route="a" class="relative mt-6 grid gap-5"></ol>
+
+            <div class="mt-6 rounded-xl bg-slate-950/50 p-4 ring-1 ring-white/5">
+              <p class="text-xs text-slate-500">Three team-created repos, a year later (example)</p>
+              <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
+                <div class="rounded-lg bg-slate-900 p-2.5 ring-1 ring-white/10"><p class="flex items-center gap-1.5 font-mono text-slate-300"><i data-lucide="folder-git-2" class="size-3.5 text-amber-300"></i>orders</p><p class="mt-1.5 text-slate-400">2 reviewers</p><p class="text-slate-400">CODEOWNERS</p></div>
+                <div class="rounded-lg bg-slate-900 p-2.5 ring-1 ring-white/10"><p class="flex items-center gap-1.5 font-mono text-slate-300"><i data-lucide="folder-git-2" class="size-3.5 text-amber-300"></i>billing</p><p class="mt-1.5 text-slate-400">1 reviewer</p><p class="text-rose-300">No CODEOWNERS</p></div>
+                <div class="rounded-lg bg-rose-950/40 p-2.5 ring-1 ring-rose-400/40"><p class="flex items-center gap-1.5 font-mono text-slate-300"><i data-lucide="folder-git-2" class="size-3.5 text-amber-300"></i>stock</p><p class="mt-1.5 text-rose-300">No protection</p><p class="text-rose-300">5 admins</p></div>
+              </div>
+            </div>
+
+            <p id="result-a" class="mt-auto flex items-start gap-2.5 pt-5 text-sm transition-opacity duration-500"><i data-lucide="triangle-alert" class="mt-0.5 size-4 shrink-0 text-rose-300"></i><span><strong class="font-semibold text-rose-200">Fast to start.</strong> Each repo ends up set up a little differently, and access is managed repo by repo.</span></p>
+          </article>
+
+          <!-- Approach B -->
+          <article class="reveal flex min-w-0 flex-col glass rounded-2xl p-6 ring-1 ring-emerald-400/30" style="--i:1">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/30"><i data-lucide="layout-template" class="size-5"></i></span>
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-emerald-300/80">Approach B</p>
+                  <h2 class="text-lg font-semibold text-white">The platform team provisions the repo</h2>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30"><i data-lucide="badge-check" class="size-3.5"></i>Standardized</span>
+            </div>
+            <ol id="steps-b" data-route="b" class="relative mt-6 grid gap-5"></ol>
+
+            <div class="mt-6 rounded-xl bg-slate-950/50 p-4 ring-1 ring-white/5">
+              <p class="text-xs text-slate-500">How the AD groups map to repo access (example names)</p>
+              <div class="mt-3 grid gap-2.5 text-xs">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1.5 font-mono text-sky-200 ring-1 ring-sky-400/30"><i data-lucide="eye" class="size-3.5"></i>gh-orders-read</span>
+                  <span aria-hidden="true" class="h-0.5 flex-1 text-sky-400/70 dash-flow animate-flow"></span>
+                  <span class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1.5 text-slate-200 ring-1 ring-white/10"><i data-lucide="users" class="size-3.5 text-slate-400"></i>GitHub team · <strong class="font-semibold text-sky-200">Read</strong></span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1.5 font-mono text-emerald-200 ring-1 ring-emerald-400/30"><i data-lucide="pencil" class="size-3.5"></i>gh-orders-write</span>
+                  <span aria-hidden="true" class="h-0.5 flex-1 text-emerald-400/70 dash-flow animate-flow"></span>
+                  <span class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1.5 text-slate-200 ring-1 ring-white/10"><i data-lucide="users" class="size-3.5 text-slate-400"></i>GitHub team · <strong class="font-semibold text-emerald-200">Write</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <p id="result-b" class="mt-auto flex items-start gap-2.5 pt-5 text-sm transition-opacity duration-500"><i data-lucide="circle-check" class="mt-0.5 size-4 shrink-0 text-emerald-300"></i><span><strong class="font-semibold text-emerald-200">Every repo starts the same.</strong> Read and write access follows AD group membership, so joiners and leavers are handled where they already are.</span></p>
+          </article>
+        </div>
+
+        <!-- People-change simulator -->
+        <div class="reveal mt-6 glass rounded-2xl p-6 ring-1 ring-white/10" style="--i:2">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p class="flex items-center gap-2 font-semibold text-white"><i data-lucide="users-round" class="size-4 text-indigo-300"></i>What happens when people change teams</p>
+              <p class="mt-1 text-sm text-slate-400">Send the same change through both setups and watch where it goes.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="sim-join" type="button" class="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3.5 py-2 text-sm font-medium text-white ring-1 ring-white/10 transition hover:bg-slate-700"><i data-lucide="user-plus" class="size-4 text-emerald-300"></i>Someone joins</button>
+              <button id="sim-leave" type="button" class="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3.5 py-2 text-sm font-medium text-white ring-1 ring-white/10 transition hover:bg-slate-700"><i data-lucide="user-minus" class="size-4 text-rose-300"></i>Someone leaves</button>
+            </div>
+          </div>
+          <div class="mt-5 grid gap-6 overflow-x-auto">
+            <div id="sim-a" class="min-w-[34rem]">
+              <p class="text-xs font-semibold uppercase tracking-wide text-rose-300/80">A · Team-created repo</p>
+              <div class="sim-track relative mt-3 flex items-start justify-between"></div>
+              <p class="sim-note mt-3 min-h-5 text-sm text-slate-400" aria-live="polite"></p>
+            </div>
+            <div id="sim-b" class="min-w-[34rem]">
+              <p class="text-xs font-semibold uppercase tracking-wide text-emerald-300/80">B · Platform-provisioned repo</p>
+              <div class="sim-track relative mt-3 flex items-start justify-between"></div>
+              <p class="sim-note mt-3 min-h-5 text-sm text-slate-400" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side-by-side checks -->
+        <div class="reveal relative mt-6 overflow-x-auto rounded-2xl ring-1 ring-white/10" style="--i:3" tabindex="0" role="region" aria-label="How the two repo setups compare">
+          <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead class="bg-slate-900 text-slate-400">
+              <tr>
+                <th scope="col" class="px-4 py-3 font-medium">What we care about</th>
+                <th scope="col" class="px-4 py-3 font-medium">A · App team creates</th>
+                <th scope="col" class="px-4 py-3 font-medium">B · Platform provisions</th>
+              </tr>
+            </thead>
+            <tbody id="access-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="reveal mt-6 flex items-start gap-3 rounded-2xl bg-linear-to-r from-indigo-500/15 to-emerald-500/10 px-5 py-4 ring-1 ring-indigo-400/30" style="--i:4">
+          <i data-lucide="messages-square" class="mt-0.5 size-5 shrink-0 text-indigo-300"></i>
+          <p class="text-sm text-indigo-50 sm:text-base">Either way, the pipeline ends up in the same place: the GitHub App opens the branch and pull request, and the App Lead merges. What differs is who sets the repo up and where access is managed. <span class="text-indigo-200">To settle together: the AD group naming convention, who approves joining the write group, and whether repo requests can be automated.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 5: PERSONA WINS ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="Persona Wins">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">05 · Persona Wins</p>
+        <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white sm:text-5xl">What it means for each of us</h1>
+            <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">Every group gains something, and every group has a part to play. Switch between today and the proposed flow.</p>
+          </div>
+          <div role="tablist" aria-label="Persona view" class="inline-flex self-start rounded-full bg-slate-900 p-1 ring-1 ring-white/10 lg:self-auto">
+            <button role="tab" data-persona-view="today" class="persona-btn rounded-full px-4 py-1.5 text-sm font-medium">Today</button>
+            <button role="tab" data-persona-view="app" class="persona-btn rounded-full px-4 py-1.5 text-sm font-medium">With the GitHub App</button>
+          </div>
+        </div>
+        <div id="persona-grid" class="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4"></div>
+      </div>
+    </section>
+
+    <!-- ============ SLIDE 6: VERDICT ============ -->
+    <section class="slide absolute inset-0 overflow-y-auto pt-24 pb-24" aria-hidden="true" aria-label="Verdict">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <p class="text-xs font-semibold uppercase tracking-[.2em] text-indigo-300">06 · Verdict</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">Our recommendation, for discussion</h1>
+        <p class="mt-3 max-w-3xl text-slate-400 sm:text-lg">From what we've looked at so far, the GitHub App looks like the strongest fit for an enterprise rollout. Here is how the ways of moving a release line up against four tests we care about. We'd like to confirm the picture together, starting small.</p>
+
+        <div class="relative mt-6 overflow-x-auto rounded-2xl ring-1 ring-white/10" tabindex="0" role="region" aria-label="How five ways of moving a release compare on four tests">
+          <table class="w-full min-w-[780px] border-collapse text-left text-sm">
+            <thead class="bg-slate-900 text-slate-400">
+              <tr>
+                <th scope="col" class="sticky left-0 z-10 bg-slate-900 px-4 py-3 font-medium">Way of moving a release</th>
+                <th scope="col" class="px-4 py-3 font-medium">Gives the owning team a pull request to review</th>
+                <th scope="col" class="px-4 py-3 font-medium">Works without a personal account</th>
+                <th scope="col" class="px-4 py-3 font-medium">Reaches only the repos it needs</th>
+                <th scope="col" class="px-4 py-3 font-medium">Credential expires within an hour</th>
+              </tr>
+            </thead>
+            <tbody id="verdict-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-6 grid gap-5 lg:grid-cols-3">
+          <div class="glass rounded-2xl p-6 ring-1 ring-white/10">
+            <p class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="shield-check" class="size-4 text-indigo-300"></i>Three things we'd keep true</p>
+            <ul class="mt-4 space-y-3 text-sm text-slate-300">
+              <li class="flex gap-3"><i data-lucide="git-merge" class="mt-0.5 size-4 shrink-0 text-indigo-300"></i>Branch protection needs an owner's approval, and the App can't bypass it.</li>
+              <li class="flex gap-3"><i data-lucide="key-round" class="mt-0.5 size-4 shrink-0 text-indigo-300"></i>The App's private key, its one long-lived secret, stays in the secrets backend and is rotated.</li>
+              <li class="flex gap-3"><i data-lucide="server-cog" class="mt-0.5 size-4 shrink-0 text-indigo-300"></i>Production deploys only what was merged.</li>
+            </ul>
+          </div>
+          <div class="glass rounded-2xl p-6 ring-1 ring-white/10">
+            <p class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="messages-square" class="size-4 text-indigo-300"></i>What we'd like to settle together</p>
+            <ul class="mt-4 space-y-3 text-sm text-slate-300">
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>Named reviewer groups and responsibilities for each BU</li>
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>The App's final permission set and how installations are managed</li>
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>How a merged commit is delivered into Airflow</li>
+              <li class="flex gap-3"><i data-lucide="circle-dot" class="mt-0.5 size-4 shrink-0 text-slate-500"></i>What a successful pilot looks like to each group</li>
+            </ul>
+          </div>
+          <div class="glass rounded-2xl p-6 ring-1 ring-white/10">
+            <div class="flex items-center justify-between">
+              <p class="flex items-center gap-2 text-sm font-semibold text-white"><i data-lucide="list-checks" class="size-4 text-emerald-300"></i>Proposed next steps</p>
+              <p id="steps-count" class="text-xs text-slate-500"></p>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">Click a step to mark it agreed in the room.</p>
+            <ol id="next-steps" class="mt-4 space-y-2"></ol>
+          </div>
+        </div>
+
+        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-linear-to-r from-indigo-500/15 to-emerald-500/10 px-5 py-4 ring-1 ring-indigo-400/30">
+          <i data-lucide="sparkles" class="mt-0.5 size-5 shrink-0 text-indigo-300"></i>
+          <p class="text-sm text-indigo-50 sm:text-base">Artifactory keeps the cake safe. GitHub keeps the recipe readable. The GitHub App helps them stay in step and keeps the people who own the work in the loop. <span class="text-indigo-200">We'd welcome your input on making it work for everyone.</span></p>
+        </div>
+
+        <p class="mt-6 text-xs text-slate-500">The example job is synthetic. GitHub behaviour checked against GitHub Docs:
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app">app token lifetime</a>,
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/github-credential-types">credential types</a>,
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys">deploy keys and machine users</a> and
+          <a class="underline underline-offset-2 hover:text-slate-300" target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens">personal access tokens</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer controls -->
+  <footer class="fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-slate-950/70 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <button id="prev" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"><i data-lucide="chevron-left" class="h-4 w-4"></i>Back</button>
+      <div class="flex items-center gap-2" id="dots"></div>
+      <button id="next" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-slate-300 ring-1 ring-white/10 transition hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent">Next<i data-lucide="chevron-right" class="h-4 w-4"></i></button>
+    </div>
+  </footer>
+
+  <script>
+    const docToken = (t = 'YAML', size = 'h-9 w-8') => `<span class="doc inline-grid ${size} shrink-0 place-items-center bg-amber-300 text-[9px] font-bold text-amber-950">${t}</span>`;
+    const dagToken = (t = 'DAG') => `<span class="hex inline-grid h-8 w-11 shrink-0 place-items-center bg-cyan-300 text-[9px] font-bold text-cyan-950">${t}</span>`;
+    const tile = (icon, tone) => `<span class="grid size-9 shrink-0 place-items-center rounded-lg ${tone}"><i data-lucide="${icon}" class="size-5"></i></span>`;
+    const PATHS = {
+      source: 'The source · the what',
+      a: 'Path A · Build · “The Cake”',
+      b: 'Path B · Governance · “The Recipe”',
+      gate: 'Approval & execution gate',
+      prod: 'Final step · Deployment'
+    };
+    // x is % of map width, y is px from the top; lanes split at 260px.
+    const NODES = [
+      {
+        id: 'source', badge: '1', path: 'source', x: 8, y: 270, w: 150, tip: 'bottomLeft',
+        frame: 'bg-slate-900 ring-1 ring-white/15',
+        visual: tile('wand-sparkles', 'bg-slate-800 text-slate-200') + tile('blocks', 'bg-slate-800 text-slate-200') + tile('code-xml', 'bg-slate-800 text-slate-200'),
+        title: 'The Source', sub: 'Migration Tool · Low-Code UI · VS Code',
+        tipTitle: 'The what starts here',
+        tipText: 'Whichever tool people use, the output is the same: one standardized YAML config file.',
+        what: 'Teams describe the job, whether it was converted from AutoSys by the migration tool, built in the low-code UI or written in VS Code.',
+        control: 'All three tools write to the same config schema, so every job enters the pipeline in one standard shape.',
+        evidence: 'The config file itself, checked against the shared schema.'
+      },
+      {
+        id: 'config', badge: '2', path: 'source', x: 22, y: 270, w: 140, tip: 'bottom',
+        frame: 'bg-amber-950/70 ring-1 ring-amber-300/50',
+        visual: docToken('YAML', 'h-11 w-9'),
+        title: 'Standardized YAML Config File', sub: 'Source of truth · orders_daily.yaml',
+        tipTitle: 'Source of truth here',
+        tipText: 'One file feeds both paths: the build that makes the DAG, and the review that governs it.',
+        what: 'Describes what the job does: schedule, task order, retries and time limits. No platform plumbing.',
+        control: 'The same file goes down both paths, so what is reviewed and what is built always come from one source.',
+        evidence: 'File content and checksum, carried through both paths.'
+      },
+      {
+        id: 'ci', badge: 'A1', path: 'a', x: 40, y: 400, w: 240, tip: 'top',
+        frame: 'border-2 border-dashed border-violet-400/60 bg-violet-950/50',
+        visual: `${docToken()}<i data-lucide="plus" class="size-4 text-slate-400"></i>${tile('layout-template', 'bg-slate-700 text-slate-200 ring-1 ring-white/15')}<i data-lucide="arrow-right" class="size-4 text-slate-400"></i>${dagToken()}`,
+        title: 'CI Pipeline · Jenkins + SonarQube', sub: 'Config + Platform Templates → Final Python DAG',
+        tipTitle: 'The cake is baked here',
+        tipText: 'Jenkins merges the config with the platform templates to produce the Final Python DAG, then tests it and runs the SonarQube quality gate.',
+        what: 'The config is merged with the Platform Templates to generate the Final Python DAG. Jenkins builds and tests it, and SonarQube checks it against the quality gate.',
+        control: 'Platform templates are owned by the platform team, so every DAG gets the same tested plumbing. A failed build, test or quality gate stops the release.',
+        evidence: 'Jenkins build record and SonarQube analysis for this version.'
+      },
+      {
+        id: 'artifactory', badge: 'A2', path: 'a', x: 60, y: 400, w: 170, tip: 'top',
+        frame: 'bg-slate-900 ring-1 ring-cyan-400/40',
+        visual: tile('package', 'bg-cyan-950 text-cyan-300') + dagToken('1.4.0'),
+        title: 'Artifactory', sub: 'Final DAG stored as version 1.4.0',
+        tipTitle: 'Version locked here',
+        tipText: 'The Final DAG is stored once under a fixed version and checksum. Overwrites are refused.',
+        what: 'Stores the Final Python DAG as an immutable, versioned, deployable artifact.',
+        control: 'A published version never changes; a fix always means a new version.',
+        evidence: 'Version number and checksum of the Final DAG.'
+      },
+      {
+        id: 'app', badge: 'B1', path: 'b', x: 40, y: 140, w: 190, tip: 'bottom',
+        frame: 'rounded-full! border-2 border-dashed border-indigo-400/60 bg-indigo-950/70 px-5!',
+        visual: `<i data-lucide="chevrons-right" class="size-4 text-indigo-400/70"></i>${tile('git-pull-request-arrow', 'bg-indigo-500 text-white')}<i data-lucide="chevrons-right" class="size-4 text-indigo-400/70"></i>`,
+        title: 'GitHub App · Identity Broker', sub: 'A bridge, not a destination',
+        tipTitle: 'Short-lived tokens used here',
+        tipText: 'The App stores nothing itself. It gets a token scoped to one repo that expires within an hour, and uses it to open a branch and PR.',
+        what: "Takes the config file and acts on GitHub on the pipeline's behalf: it pushes a feature branch and opens a pull request. It doesn't keep the config itself.",
+        control: 'Installation tokens expire within an hour and are scoped to selected repos and permissions. Branch protection stops the App merging its own PR.',
+        evidence: "Every action is attributed to the App's identity in the audit log."
+      },
+      {
+        id: 'repo', badge: 'B2', path: 'b', x: 60, y: 140, w: 210, tip: 'bottom',
+        frame: 'bg-slate-900 ring-1 ring-amber-300/40',
+        visual: `${docToken()}<span class="flex flex-col gap-1 text-left font-mono text-[11px] whitespace-nowrap text-slate-300"><span class="flex items-center gap-1.5"><i data-lucide="git-branch" class="size-3.5 text-amber-300"></i>feature/v1.4.0</span><span class="flex items-center gap-1.5"><i data-lucide="git-pull-request" class="size-3.5 text-indigo-300"></i>PR #42 · v1.4.0</span></span>`,
+        title: 'BU Application Repository', sub: 'Feature branch → Pull request',
+        tipTitle: 'The recipe lives here',
+        tipText: 'The config lands on a feature branch, and a pull request is opened for the owners to review.',
+        what: 'The App pushes the config to a feature branch and opens a pull request that names the matching Artifactory version.',
+        control: "The repo's protected main branch only changes through a reviewed pull request.",
+        evidence: 'Pull request linking the config diff to the DAG version and checksum.'
+      },
+      {
+        id: 'gate', badge: '3', path: 'gate', x: 79, y: 140, w: 175, tip: 'bottom',
+        frame: 'bg-emerald-950/70 ring-1 ring-emerald-400/50',
+        visual: tile('user-check', 'bg-emerald-900 text-emerald-200') + tile('git-merge', 'bg-emerald-500 text-white'),
+        title: 'Approval Gate', sub: 'App Lead (BU Owner) approves & merges the PR',
+        tipTitle: 'Deployment authorized here',
+        tipText: 'Merging the PR is the trigger. It authorizes deployment of exactly the version the PR names.',
+        what: 'The App Lead reviews the config diff and either approves and merges, or requests changes.',
+        control: 'Required reviewers and code owners on the protected branch. Nothing deploys without a merge.',
+        evidence: 'Named approver, decision, timestamp and merged commit.'
+      },
+      {
+        id: 'prod', badge: '4', path: 'prod', x: 91, y: 400, w: 155, tip: 'topRight',
+        frame: 'bg-sky-950/60 ring-1 ring-sky-400/40',
+        visual: tile('wind', 'bg-sky-900 text-sky-200') + dagToken('1.4.0'),
+        title: 'Production · Airflow', sub: 'Pulls Final DAG 1.4.0 from Artifactory',
+        tipTitle: 'Traceable runs start here',
+        tipText: 'Deployment pulls the Final DAG from Artifactory at the version approved in the PR. Nothing is rebuilt.',
+        what: 'The merge triggers deployment. Airflow receives the Final DAG pulled from Artifactory at the approved version.',
+        control: "The deployed version must match the one named in the merged PR. Being deployed isn't the same as being switched on or succeeding; runs are still verified.",
+        evidence: 'Each run traces to the DAG version, the merged PR and the approver.'
+      }
+    ];
+    const PLAY = ['source', 'config', 'ci', 'app', 'artifactory', 'repo', 'gate', 'prod'];
+    const EDGE_COLORS = { config: '#fbbf24', dag: '#22d3ee', pr: '#818cf8', approve: '#34d399' };
+    const CHIP_TONES = { dag: 'bg-cyan-950 text-cyan-200 ring-cyan-400/50', approve: 'bg-emerald-950 text-emerald-200 ring-emerald-400/50' };
+    const EDGES = [
+      { from: 'source', to: 'config', kind: 'config' },
+      { from: 'config', to: 'ci', kind: 'config' },
+      { from: 'config', to: 'app', kind: 'config' },
+      { from: 'ci', to: 'artifactory', kind: 'dag' },
+      { from: 'app', to: 'repo', kind: 'config' },
+      { from: 'repo', to: 'gate', kind: 'pr' },
+      { from: 'gate', to: 'prod', kind: 'approve', down: true, label: 'Merge authorizes deployment of 1.4.0' },
+      { from: 'artifactory', to: 'prod', kind: 'dag', label: 'Pulls approved version 1.4.0' }
+    ];
+
+    const COLORS = {
+      slate:   { bg: 'bg-slate-800',      ring: 'ring-slate-400/40',   text: 'text-slate-200' },
+      violet:  { bg: 'bg-violet-950',     ring: 'ring-violet-400/50',  text: 'text-violet-300' },
+      amber:   { bg: 'bg-amber-950',      ring: 'ring-amber-300/50',   text: 'text-amber-300' },
+      indigo:  { bg: 'bg-indigo-950',     ring: 'ring-indigo-400/60',  text: 'text-indigo-300' },
+      emerald: { bg: 'bg-emerald-950',    ring: 'ring-emerald-400/50', text: 'text-emerald-300' },
+      sky:     { bg: 'bg-sky-950',        ring: 'ring-sky-400/50',     text: 'text-sky-300' }
+    };
+    const TIP_POS = {
+      top:        { box: 'bottom-[calc(100%+14px)] left-1/2 -translate-x-1/2', caret: 'left-1/2 top-full -translate-x-1/2 -translate-y-1' },
+      topRight:   { box: 'bottom-[calc(100%+14px)] right-0',                   caret: 'right-8 top-full -translate-y-1' },
+      bottom:     { box: 'top-[calc(100%+14px)] left-1/2 -translate-x-1/2',    caret: 'left-1/2 bottom-full -translate-x-1/2 translate-y-1' },
+      bottomLeft: { box: 'top-[calc(100%+14px)] left-0',                       caret: 'left-8 bottom-full translate-y-1' }
+    };
+
+    // Static content only; nothing here comes from user input.
+    const stepsEl = document.getElementById('journey-steps');
+    NODES.forEach((n) => {
+      const pos = TIP_POS[n.tip];
+      const li = document.createElement('li');
+      li.className = 'lg:absolute lg:top-[var(--y)] lg:left-[var(--x)] lg:w-[var(--w)] lg:-translate-1/2';
+      li.style.setProperty('--x', `${n.x}%`);
+      li.style.setProperty('--y', `${n.y}px`);
+      li.style.setProperty('--w', `${n.w}px`);
+      li.innerHTML = `
+        <button type="button" data-node="${n.id}" aria-describedby="tip-${n.id}"
+          class="has-tip jnode relative w-full rounded-2xl p-3 text-left transition ${n.frame} hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 lg:text-center">
+          <span class="absolute -top-2 -left-2 grid h-6 min-w-6 place-items-center rounded-full bg-slate-950 px-1 text-[11px] font-semibold text-slate-300 ring-1 ring-white/15">${n.badge}</span>
+          <span class="flex items-center gap-2 lg:justify-center">${n.visual}</span>
+          <span class="mt-2 block text-sm leading-tight font-semibold text-white">${n.title}</span>
+          <span class="mt-0.5 block text-xs text-slate-400">${n.sub}</span>
+          <span class="mt-1 block text-[10px] tracking-wide text-slate-500 uppercase lg:hidden">${PATHS[n.path]}</span>
+          <span id="tip-${n.id}" role="tooltip" class="tip absolute ${pos.box} z-20 w-64 rounded-xl bg-indigo-100 px-3.5 py-2.5 text-left text-xs leading-relaxed font-normal text-slate-900 shadow-xl shadow-black/30">
+            <strong class="block text-sm">${n.tipTitle}</strong>${n.tipText}
+            <span class="absolute ${pos.caret} size-2.5 rotate-45 bg-indigo-100"></span>
+          </span>
+        </button>`;
+      stepsEl.appendChild(li);
+    });
+
+    // Connectors are drawn from the nodes' real positions so they survive resizing.
+    const wide = matchMedia('(min-width: 1024px)');
+    const journeyMap = document.getElementById('journey-map');
+    const journeySvg = document.getElementById('journey-svg');
+    const routeReject = document.getElementById('route-reject');
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    EDGES.forEach((e) => {
+      e.el = document.createElementNS(SVG_NS, 'path');
+      e.el.setAttribute('class', 'edge');
+      e.el.setAttribute('stroke', EDGE_COLORS[e.kind]);
+      e.el.setAttribute('marker-end', `url(#arrow-${e.kind})`);
+      journeySvg.insertBefore(e.el, routeReject);
+      if (e.label) {
+        e.chip = document.createElement('span');
+        e.chip.className = `edge-chip pointer-events-none absolute z-10 hidden -translate-1/2 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ring-1 lg:inline-flex ${CHIP_TONES[e.kind]}`;
+        e.chip.setAttribute('aria-hidden', 'true');
+        e.chip.textContent = e.label;
+        journeyMap.appendChild(e.chip);
+      }
+    });
+    const nodeBtn = (id) => stepsEl.querySelector(`[data-node="${id}"]`);
+    function placeChip(el, x, y) {
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    }
+    function drawRoute() {
+      if (!wide.matches) return;
+      const m = journeyMap.getBoundingClientRect();
+      const box = (id) => {
+        const r = nodeBtn(id).getBoundingClientRect();
+        const l = r.left - m.left, t = r.top - m.top;
+        return { l, t, r: l + r.width, b: t + r.height, cx: l + r.width / 2, cy: t + r.height / 2 };
+      };
+      EDGES.forEach((e) => {
+        const a = box(e.from), b = box(e.to);
+        let d;
+        if (e.down) {
+          const x1 = a.cx, y1 = a.b, x2 = b.cx, y2 = b.t - 7, h = (y2 - y1) / 2;
+          d = `M${x1},${y1} C${x1},${y1 + h} ${x2},${y2 - h} ${x2},${y2}`;
+        } else {
+          const x1 = a.r, y1 = a.cy, x2 = b.l - 7, y2 = b.cy, h = (x2 - x1) / 2;
+          d = `M${x1},${y1} C${x1 + h},${y1} ${x2 - h},${y2} ${x2},${y2}`;
+        }
+        e.el.setAttribute('d', d);
+        if (e.chip) {
+          const p = e.el.getPointAtLength(e.el.getTotalLength() / 2);
+          placeChip(e.chip, p.x, p.y);
+        }
+      });
+      const g = box('gate'), s = box('source'), top = 14;
+      routeReject.setAttribute('d', `M${g.cx},${g.t} V${top} H${s.cx + 16} Q${s.cx},${top} ${s.cx},${top + 16} V${s.t - 7}`);
+      placeChip(document.getElementById('chip-reject'), (g.cx + s.cx) / 2, top);
+    }
+
+    const decision = document.getElementById('jd-decision');
+    const LOOP_BACK = {
+      step: 'Loop back · From the approval gate to the source',
+      title: 'Changes requested',
+      role: 'Fix the config, then run both paths again',
+      what: 'The App Lead leaves review comments instead of merging. The config is fixed at the source, and both paths run again.',
+      control: 'A fixed config produces a new DAG version in Artifactory and a new pull request, so what is approved always matches what will deploy.',
+      evidence: 'The first pull request, its review comments and the follow-up pull request stay linked in history.'
+    };
+    function renderDetail(d) {
+      document.getElementById('jd-step').textContent = d.step;
+      document.getElementById('jd-title').textContent = d.title;
+      document.getElementById('jd-role').textContent = d.role;
+      document.getElementById('jd-what').textContent = d.what;
+      document.getElementById('jd-control').textContent = d.control;
+      document.getElementById('jd-evidence').textContent = d.evidence;
+    }
+
+    let activeStep = 0;
+    function selectStep(i) {
+      activeStep = i;
+      const id = PLAY[i];
+      const n = NODES.find((x) => x.id === id);
+      const visited = new Set(PLAY.slice(0, i + 1));
+      renderDetail({ step: `Stop ${n.badge} · ${PATHS[n.path]}`, title: n.title, role: n.sub, what: n.what, control: n.control, evidence: n.evidence });
+      decision.style.display = id === 'gate' ? 'flex' : 'none';
+      routeReject.classList.remove('on');
+      NODES.forEach((x) => {
+        const b = nodeBtn(x.id);
+        b.classList.toggle('scale-105', x.id === id);
+        b.classList.toggle('ring-2!', x.id === id);
+        b.classList.toggle('ring-indigo-300!', x.id === id);
+        b.classList.toggle('opacity-60', !visited.has(x.id));
+        b.setAttribute('aria-pressed', String(x.id === id));
+      });
+      EDGES.forEach((e) => {
+        const done = visited.has(e.from) && visited.has(e.to);
+        e.el.classList.toggle('done', done);
+        e.chip?.classList.toggle('done', done);
+      });
+    }
+    stepsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-node]');
+      if (!btn) return;
+      stopPlay();
+      selectStep(PLAY.indexOf(btn.dataset.node));
+    });
+    document.getElementById('decide-approve').addEventListener('click', () => {
+      stopPlay();
+      selectStep(PLAY.indexOf('prod'));
+    });
+    document.getElementById('decide-reject').addEventListener('click', () => {
+      stopPlay();
+      selectStep(0);
+      renderDetail(LOOP_BACK);
+      routeReject.classList.add('on');
+    });
+
+    let playTimer = null;
+    const playBtn = document.getElementById('journey-play');
+    function stopPlay() {
+      clearInterval(playTimer);
+      playTimer = null;
+      playBtn.querySelector('.play-icon').classList.remove('hidden');
+      playBtn.querySelector('.pause-icon').classList.add('hidden');
+      playBtn.querySelector('span').textContent = 'Play journey';
+    }
+    playBtn.addEventListener('click', () => {
+      if (playTimer) return stopPlay();
+      if (activeStep === PLAY.length - 1) selectStep(0);
+      playBtn.querySelector('.play-icon').classList.add('hidden');
+      playBtn.querySelector('.pause-icon').classList.remove('hidden');
+      playBtn.querySelector('span').textContent = 'Pause';
+      playTimer = setInterval(() => {
+        if (activeStep >= PLAY.length - 1) return stopPlay();
+        selectStep(activeStep + 1);
+      }, 2200);
+    });
+
+    // Generic segmented-control styling.
+    const TOGGLE_CLS = ['bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'text-white', 'shadow-sm', 'text-slate-400', 'hover:text-white'];
+    function setActive(buttons, isActive, activeCls) {
+      buttons.forEach((b) => {
+        const on = isActive(b);
+        b.setAttribute('aria-selected', String(on));
+        b.classList.remove(...TOGGLE_CLS);
+        b.classList.add(...(on ? activeCls : ['text-slate-400', 'hover:text-white']));
+      });
+    }
+
+    // Slide 1: recipe lines bake cake layers
+    const LAYERS = ['Start time', 'Task order', 'Retries', 'Time limit'];
+    const FAULTY = 2;
+    (function drawCake() {
+      const cx = 150, rx = 112, ry = 19, h = 35, gap = 8, top = 58;
+      const drum = (y, hh, r = rx, e = ry) => `M${cx - r},${y} A${r},${e} 0 0 0 ${cx + r},${y} V${y + hh} A${r},${e} 0 0 1 ${cx - r},${y + hh} Z`;
+      const bottom = top + 4 * h + 3 * gap;
+      let s = `<ellipse cx="${cx}" cy="${bottom + 9}" rx="136" ry="24" fill="#1e293b"/><ellipse cx="${cx}" cy="${bottom + 5}" rx="136" ry="24" fill="#334155"/>`;
+      for (let i = 3; i >= 0; i--) {
+        const y = top + i * (h + gap), mid = y + h / 2 + ry * 0.55;
+        s += `<g class="layer${i === FAULTY ? ' faulty' : ''}" data-layer="${i}">
+          <path class="sponge" d="${drum(y, h)}"/><ellipse class="crumb" cx="${cx}" cy="${y}" rx="${rx}" ry="${ry}"/>
+          <line x1="${cx + rx + 6}" x2="${cx + rx + 26}" y1="${mid - 8}" y2="${mid - 8}" stroke-width="1.5"/>
+          <text x="${cx + rx + 33}" y="${mid - 3}"><tspan class="known">${LAYERS[i]}</tspan><tspan class="unknown">${i === FAULTY ? 'Failed. Why?' : 'Unknown'}</tspan></text></g>`;
+        if (i > 0) s += `<path d="${drum(y - gap, gap, rx - 3, ry - 1)}" fill="#cbd5e1"/>`;
+      }
+      const l = cx - rx, r = cx + rx;
+      s += `<path fill="#e2e8f0" d="M${l},${top - 6} A${rx},${ry} 0 0 1 ${r},${top - 6} V${top + 9} q-5,10 -11,3 q-6,-5 -12,6 q-4,13 -12,9 q-6,-4 -10,-5 q-9,-1 -13,11 q-5,9 -12,1 q-6,-9 -15,-5 q-7,14 -15,5 q-6,-9 -15,-6 q-9,13 -17,3 q-6,-9 -14,-7 q-7,9 -14,1 q-5,-8 -13,-10 q-6,5 -12,-2 q-6,-9 -11,-4 q-4,2 -8,-1 q-9,9 -20,0 Z"/>
+        <ellipse cx="${cx}" cy="${top - 6}" rx="${rx}" ry="${ry}" fill="#f8fafc"/>
+        <line x1="${cx}" y1="${top - 6}" x2="${cx}" y2="6" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M${cx + 1},6 h62 l-9,12 l9,12 h-62 Z" fill="#4f46e5"/><text x="${cx + 9}" y="23" fill="#fff" font-size="14" font-weight="650">1.0.0</text>`;
+      document.getElementById('cake').innerHTML = s;
+    })();
+    const problemStage = document.getElementById('problem-stage');
+    const recipeLines = document.querySelectorAll('.recipe-line');
+    function pickLayer(i) {
+      recipeLines.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layer === String(i))));
+      document.querySelectorAll('#cake .layer').forEach((g) => g.classList.toggle('on', g.dataset.layer === String(i)));
+    }
+    recipeLines.forEach((b) => {
+      b.addEventListener('click', () => pickLayer(b.dataset.layer));
+      b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && pickLayer(b.dataset.layer));
+    });
+    document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => { problemStage.dataset.mode = r.value; }));
+
+    // Slide 2: comparison view
+    const viewBtns = document.querySelectorAll('.view-btn');
+    function setView(view) {
+      document.getElementById('route-a').style.display = view === 'b' ? 'none' : '';
+      document.getElementById('route-b').style.display = view === 'a' ? 'none' : '';
+      document.getElementById('compare-grid').classList.toggle('lg:grid-cols-2', view === 'both');
+      setActive(viewBtns, (b) => b.dataset.view === view, ['bg-indigo-500', 'text-white']);
+    }
+    viewBtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+    // Slide 2: the same synthetic releases shipped down both routes
+    const SETTINGS = ['Start time', 'Load retries', 'Load time limit'];
+    const RELEASES = [
+      { v: '1.0.0', s: ['06:15', '1', '30 min'] },
+      { v: '1.1.0', s: ['06:15', '2', '30 min'], what: 'Load retries raised to 2' },
+      { v: '1.2.0', s: ['06:15', '2', '45 min'], what: 'Load time limit raised to 45 minutes' },
+      { v: '1.3.0', s: ['05:45', '2', '45 min'], what: 'Start moved to 05:45' }
+    ];
+    const LAST = RELEASES.length - 1;
+    let shipped = 1;
+    const releaseRows = (repo, prod) => SETTINGS.map((name, i) => {
+      const same = repo.s[i] === prod.s[i];
+      const tone = same ? 'text-slate-200' : 'font-semibold text-rose-300';
+      return `<tr class="border-t border-white/10"><th scope="row" class="py-1.5 pr-3 font-normal text-slate-400">${name}</th><td class="py-1.5 pr-3 tabular-nums ${tone}">${repo.s[i]}</td><td class="py-1.5 tabular-nums ${tone}">${prod.s[i]}${same ? '' : ' <span class="font-normal">(differs)</span>'}</td></tr>`;
+    }).join('');
+    function renderReleases() {
+      const now = RELEASES[shipped];
+      document.getElementById('table-a').innerHTML = releaseRows(RELEASES[0], now);
+      document.getElementById('table-b').innerHTML = releaseRows(now, now);
+      document.getElementById('repo-b').textContent = now.v;
+      document.getElementById('last-a').textContent = `${now.v}: ${now.what}. Deployed with no reviewer on record.`;
+      document.getElementById('last-b').textContent = `${now.v}: ${now.what}. Approved in pull request #${shipped}; production pulled DAG ${now.v} from Artifactory.`;
+      document.getElementById('ship-count').textContent = `${shipped} of ${LAST} releases shipped`;
+      document.getElementById('ship-label').textContent = shipped === LAST ? 'Start again' : 'Ship the next release';
+    }
+    document.getElementById('ship').addEventListener('click', () => {
+      shipped = shipped === LAST ? 1 : shipped + 1;
+      renderReleases();
+      ['route-a', 'route-b'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.classList.remove('shipping'); void el.offsetWidth; el.classList.add('shipping');
+      });
+    });
+
+    // Slide 5: how the ways of moving a release compare
+    const VERDICT = [
+      ['Artifactory straight to production', ['n', 'No review step'], ['-', 'Never touches GitHub'], ['-', 'Never touches GitHub'], ['-', 'Never touches GitHub']],
+      ['Personal access token', ['y', 'Yes'], ['n', 'Tied to its owner'], ['p', 'Fine-grained tokens only'], ['n', 'Long-lived']],
+      ['Machine user', ['y', 'Yes'], ['n', 'An extra account to manage'], ['y', 'Yes'], ['n', 'Long-lived token or key']],
+      ['Deploy key', ['n', "Can't use the GitHub API"], ['y', 'Yes'], ['y', 'One repo per key'], ['n', 'Long-lived']],
+      ['GitHub App', ['y', 'Yes'], ['y', 'Has its own identity'], ['y', 'Chosen repos and permissions'], ['y', 'Within one hour']]
+    ];
+    const MARK = { y: ['check', 'text-emerald-400', 'Meets: '], n: ['x', 'text-rose-400', 'Does not meet: '], p: ['circle-slash', 'text-slate-400', 'Partly: '], '-': ['minus', 'text-slate-500', 'Not applicable: '] };
+    document.getElementById('verdict-rows').innerHTML = VERDICT.map(([name, ...cells], r) => {
+      const pick = r === VERDICT.length - 1;
+      const rowBg = pick ? 'bg-emerald-950/60' : '';
+      const headBg = pick ? 'bg-emerald-950 font-semibold text-white' : 'bg-slate-950 font-medium text-slate-200';
+      return `<tr class="border-t border-white/10 ${rowBg}"><th scope="row" class="sticky left-0 z-10 px-4 py-3 ${headBg}">${name}</th>${cells.map(([k, t]) => {
+        const [icon, tone, sr] = MARK[k];
+        return `<td class="px-4 py-3"><span class="flex items-start gap-2 ${k === '-' ? 'text-slate-500' : 'text-slate-300'}"><i data-lucide="${icon}" class="mt-0.5 size-4 shrink-0 ${tone}"></i><span><span class="sr-only">${sr}</span>${t}</span></span></td>`;
+      }).join('')}</tr>`;
+    }).join('');
+
+    // Slide 4: two ways to set up an app team's repo
+    const ACCESS = {
+      a: [
+        { who: 'App team', icon: 'folder-plus', title: 'App team creates the new repo', text: "In the BU's GitHub org, named and set up by the team.", create: true },
+        { who: 'App team', icon: 'user-plus', title: 'Team adds its people', text: 'A repo admin adds collaborators or GitHub teams by hand, in each repo.' },
+        { who: 'Org owner', icon: 'git-pull-request-arrow', title: 'GitHub App install is requested', text: 'An org owner approves installing the App on this repo.' },
+        { who: 'App team', icon: 'shield', title: 'Team sets branch protection', text: 'Required reviewers and CODEOWNERS, configured repo by repo.' }
+      ],
+      b: [
+        { who: 'App team', icon: 'clipboard-list', title: 'App team raises one request', text: 'BU, application name and the App Lead who owns it.' },
+        { who: 'Platform', icon: 'layout-template', title: 'Platform creates the new repo from a template', text: 'Standard name, branch protection and CODEOWNERS, with the GitHub App already installed.', create: true },
+        { who: 'Platform', icon: 'users', title: 'Read and write AD groups are linked', text: 'Each group syncs to a GitHub team with read or write on the repo.' },
+        { who: 'App team', icon: 'key-round', title: 'Team members join a group', text: 'Through the usual access request, approved by the App Lead.' }
+      ]
+    };
+    const WHO_TONE = { 'App team': 'bg-amber-500/15 text-amber-200 ring-amber-400/30', Platform: 'bg-indigo-500/15 text-indigo-200 ring-indigo-400/30', 'Org owner': 'bg-slate-500/20 text-slate-200 ring-slate-400/30' };
+    ['a', 'b'].forEach((r) => {
+      document.getElementById(`steps-${r}`).innerHTML =
+        `<span aria-hidden="true" class="absolute top-5 left-[19px] h-[calc(100%-2.5rem)] w-0.5 bg-white/10"></span><span aria-hidden="true" class="rail-fill absolute top-5 left-[19px] w-0.5 ${r === 'a' ? 'bg-rose-400' : 'bg-emerald-400'}"></span>` +
+        ACCESS[r].map((s) => `<li class="astep relative flex gap-3${s.create ? ' astep-create' : ''}" data-state="done">
+          <span class="astep-dot relative z-10 grid size-10 shrink-0 place-items-center rounded-full"><i data-lucide="${s.icon}" class="size-4"></i></span>
+          <div class="min-w-0 ${s.create ? 'create-panel -mt-2 flex-1 rounded-xl bg-amber-400/10 px-3 py-2 ring-1 ring-amber-300/50' : 'pt-0.5'}">${s.create ? '<span class="new-badge mb-1 inline-flex items-center gap-1 rounded-full bg-amber-300 px-2 py-0.5 text-[11px] font-bold tracking-wide text-amber-950 uppercase"><i data-lucide="sparkles" class="size-3"></i>New repo created</span>' : ''}<p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-white">${s.title}<span class="rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${WHO_TONE[s.who]}">${s.who}</span></p><p class="mt-0.5 text-sm text-slate-400">${s.text}</p></div></li>`).join('');
+    });
+    function setAccessStep(k) {
+      ['a', 'b'].forEach((r) => {
+        const ol = document.getElementById(`steps-${r}`), n = ACCESS[r].length;
+        ol.querySelectorAll('.astep').forEach((li, i) => { li.dataset.state = i < k ? 'done' : i === k ? 'active' : 'idle'; });
+        ol.style.setProperty('--p', Math.max(0, Math.min(k, n - 1)) / (n - 1));
+        document.getElementById(`result-${r}`).classList.toggle('opacity-0', k < n);
+      });
+    }
+    let accessStep = ACCESS.a.length, accessTimer = null;
+    const accessBtn = document.getElementById('access-play');
+    function stopAccess() {
+      clearInterval(accessTimer);
+      accessTimer = null;
+      accessBtn.querySelector('.play-icon').classList.remove('hidden');
+      accessBtn.querySelector('.pause-icon').classList.add('hidden');
+      accessBtn.querySelector('span').textContent = 'Play both setups';
+    }
+    accessBtn.addEventListener('click', () => {
+      if (accessTimer) return stopAccess();
+      if (accessStep >= ACCESS.a.length) accessStep = -1;
+      accessBtn.querySelector('.play-icon').classList.add('hidden');
+      accessBtn.querySelector('.pause-icon').classList.remove('hidden');
+      accessBtn.querySelector('span').textContent = 'Pause';
+      const tick = () => {
+        accessStep += 1;
+        setAccessStep(accessStep);
+        if (accessStep >= ACCESS.a.length) stopAccess();
+      };
+      tick();
+      accessTimer = setInterval(tick, 1400);
+    });
+
+    // A people change travels down each lane
+    const LANES = {
+      a: [['user', 'Engineer'], ['user-cog', 'Repo admin'], ['folder-git-2', 'Repo']],
+      b: [['user', 'Engineer'], ['users', 'AD group'], ['refresh-cw', 'GitHub team'], ['folder-git-2', 'Repo']]
+    };
+    const SIM = {
+      join: {
+        a: { stops: ['Joins the app team', 'Asks a repo admin to add them', 'Write access, added by hand'], wait: [0, 1000, 2200], end: 2, ok: true, stuckAt: 1,
+             note: 'It works, but it relies on someone remembering, in every repo the team owns.' },
+        b: { stops: ['Joins the app team', 'Requests the write group; App Lead approves', 'Synced into the GitHub team', "Write access on the team's repos"], wait: [0, 1000, 1000, 1000], end: 3, ok: true,
+             note: 'The same access request they already use for other systems.' }
+      },
+      leave: {
+        a: { stops: ['Moves to another team', 'Repo admin may not be told', 'Still has write access'], wait: [0, 1000], end: 1, ok: false,
+             note: 'Unless someone removes them by hand, their access stays.' },
+        b: { stops: ['Moves to another team', 'Removed from the AD group', 'Dropped from the GitHub team', 'Access removed'], wait: [0, 1000, 1000, 1000], end: 3, ok: true,
+             note: 'Access goes when the AD change goes through.' }
+      }
+    };
+    ['a', 'b'].forEach((r) => {
+      document.querySelector(`#sim-${r} .sim-track`).innerHTML =
+        `<span aria-hidden="true" class="absolute top-5 right-14 left-14 h-0.5 bg-white/10"></span><span aria-hidden="true" class="sim-fill absolute top-5 left-14 h-0.5"></span>` +
+        LANES[r].map(([icon, label]) => `<div class="sim-node relative z-10 flex w-28 flex-col items-center text-center" data-state="idle">
+          <span class="sim-orb grid size-10 place-items-center rounded-full"><i data-lucide="${icon}" class="size-4"></i></span>
+          <span class="mt-2 text-xs font-medium text-slate-300">${label}</span>
+          <span class="sim-cap mt-1 text-[11px] leading-snug text-slate-400"></span></div>`).join('');
+      document.querySelector(`#sim-${r} .sim-note`).textContent = 'Pick a change above to send it through.';
+    });
+    const simTimers = [];
+    function runSim(kind) {
+      simTimers.splice(0).forEach(clearTimeout);
+      ['a', 'b'].forEach((r) => {
+        const lane = document.getElementById(`sim-${r}`), s = SIM[kind][r], n = LANES[r].length;
+        const nodes = lane.querySelectorAll('.sim-node'), note = lane.querySelector('.sim-note');
+        lane.classList.remove('sim-bad');
+        lane.style.setProperty('--p', 0);
+        nodes.forEach((nd, i) => { nd.dataset.state = 'idle'; nd.querySelector('.sim-cap').textContent = s.stops[i]; });
+        note.textContent = '';
+        let t = 120;
+        for (let i = 0; i <= s.end; i++) {
+          t += s.wait[i];
+          simTimers.push(setTimeout(() => lane.style.setProperty('--p', i / (n - 1)), t));
+          simTimers.push(setTimeout(() => {
+            nodes.forEach((nd, j) => { if (j < i) nd.dataset.state = 'done'; });
+            nodes[i].dataset.state = (s.stuckAt === i || (!s.ok && i === s.end)) ? 'stuck' : 'active';
+          }, t + (i ? 450 : 0)));
+        }
+        simTimers.push(setTimeout(() => {
+          if (s.ok) nodes.forEach((nd) => { if (nd.dataset.state !== 'idle') nd.dataset.state = 'done'; });
+          else { lane.classList.add('sim-bad'); nodes[n - 1].dataset.state = 'bad'; }
+          note.textContent = s.note;
+          note.className = `sim-note mt-3 min-h-5 text-sm ${s.ok ? 'text-slate-300' : 'text-rose-300'}`;
+        }, t + 1100));
+      });
+    }
+    document.getElementById('sim-join').addEventListener('click', () => runSim('join'));
+    document.getElementById('sim-leave').addEventListener('click', () => runSim('leave'));
+
+    const ACCESS_COMPARE = [
+      ['A new repo for each app team', ['y', 'Yes, created by the app team'], ['y', 'Yes, created by the platform team']],
+      ['Team can start straight away', ['y', 'Yes, no request to wait on'], ['p', 'Once the request is fulfilled']],
+      ['Every repo gets the same protection and CODEOWNERS', ['n', 'Depends on each team'], ['y', 'Comes from the template']],
+      ['GitHub App ready on day one', ['p', 'An org owner approves each install'], ['y', 'Installed when the repo is created']],
+      ['Read and write access granted and removed through AD', ['n', 'Managed in GitHub by hand'], ['y', 'Read and write AD groups']],
+      ['Effort for the platform team', ['y', 'Little'], ['p', 'One request per repo, which can be automated']]
+    ];
+    document.getElementById('access-rows').innerHTML = ACCESS_COMPARE.map(([name, ...cells]) =>
+      `<tr class="border-t border-white/10"><th scope="row" class="px-4 py-3 font-medium text-slate-200">${name}</th>${cells.map(([k, t]) => {
+        const [icon, tone, sr] = MARK[k];
+        return `<td class="px-4 py-3"><span class="flex items-start gap-2 text-slate-300"><i data-lucide="${icon}" class="mt-0.5 size-4 shrink-0 ${tone}"></i><span><span class="sr-only">${sr}</span>${t}</span></span></td>`;
+      }).join('')}</tr>`).join('');
+
+    // Slide 5: persona cards
+    const PERSONAS = [
+      {
+        icon: 'wrench', color: 'indigo', who: 'Platform Engineers', focus: 'Standardization & Scalability',
+        today: 'Personal access tokens are issued, shared and rotated by hand for each delivery path.',
+        app: 'One App handles branch and PR creation the same way for every BU, with no personal tokens to look after for this flow.',
+        help: "Help shape the App's permission set and how installations roll out."
+      },
+      {
+        icon: 'user-check', color: 'emerald', who: 'BU Leads', focus: 'Control & Autonomy',
+        today: "Generated DAGs don't always pass a natural point where the BU can review them.",
+        app: 'Every change arrives as a PR in your repo. You review it, and the merge decision is yours.',
+        help: 'Name the reviewers for your repos so PRs reach the right people.'
+      },
+      {
+        icon: 'shield-check', color: 'sky', who: 'Security Team', focus: 'Least Privilege',
+        today: 'Long-lived personal tokens can carry broad access and outlast the person who created them.',
+        app: 'Repo-scoped permissions and installation tokens that expire within an hour, with actions attributed to the App.',
+        help: 'Review the requested permissions and token handling with us before the pilot.'
+      },
+      {
+        icon: 'drafting-compass', color: 'amber', who: 'Architects', focus: 'Integrity',
+        today: 'The repo, the artifact and the runtime can each tell a slightly different story.',
+        app: 'Artifact version, PR and deployed commit link together, so what runs traces cleanly back to its source.',
+        help: 'Help us agree the traceability checks we want in place.'
+      }
+    ];
+    const personaGrid = document.getElementById('persona-grid');
+    PERSONAS.forEach((p) => {
+      const c = COLORS[p.color];
+      const card = document.createElement('article');
+      card.className = 'persona-card glass flex flex-col rounded-2xl p-6 ring-1 ring-white/10 transition hover:-translate-y-1 hover:ring-indigo-400/40';
+      card.innerHTML = `
+        <span class="grid h-11 w-11 place-items-center rounded-xl ${c.bg} ${c.text} ring-1 ring-white/10"><i data-lucide="${p.icon}" class="h-5 w-5"></i></span>
+        <p class="mt-4 text-xs uppercase tracking-wider text-slate-500">${p.who}</p>
+        <h2 class="mt-1 text-lg font-semibold text-white">${p.focus}</h2>
+        <div class="mt-4 flex-1 rounded-xl p-4 ring-1 transition persona-state">
+          <p class="persona-label flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide"></p>
+          <p class="persona-today mt-2 text-sm text-slate-300">${p.today}</p>
+          <p class="persona-app mt-2 text-sm text-slate-300">${p.app}</p>
+        </div>
+        <p class="mt-4 flex gap-2 text-sm text-slate-400"><i data-lucide="hand-helping" class="mt-0.5 h-4 w-4 shrink-0 text-indigo-300"></i><span><span class="text-slate-200">How you can help:</span> ${p.help}</span></p>`;
+      personaGrid.appendChild(card);
+    });
+    const personaBtns = document.querySelectorAll('.persona-btn');
+    function setPersonaView(view) {
+      const app = view === 'app';
+      personaGrid.querySelectorAll('.persona-today').forEach((el) => el.classList.toggle('hidden', app));
+      personaGrid.querySelectorAll('.persona-app').forEach((el) => el.classList.toggle('hidden', !app));
+      personaGrid.querySelectorAll('.persona-label').forEach((el) => {
+        el.textContent = app ? 'With the GitHub App' : 'Today';
+        el.className = `persona-label flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide ${app ? 'text-emerald-300' : 'text-slate-400'}`;
+      });
+      personaGrid.querySelectorAll('.persona-state').forEach((el) => {
+        el.className = `mt-4 flex-1 rounded-xl p-4 ring-1 transition persona-state ${app ? 'bg-emerald-500/5 ring-emerald-400/25' : 'bg-slate-900/70 ring-white/5'}`;
+      });
+      setActive(personaBtns, (b) => b.dataset.personaView === view, app ? ['bg-emerald-500', 'text-white'] : ['bg-indigo-500', 'text-white']);
+    }
+    personaBtns.forEach((b) => b.addEventListener('click', () => setPersonaView(b.dataset.personaView)));
+
+    // Slide 5: next steps
+    const NEXT_STEPS = [
+      'Choose a pilot BU and repository together',
+      'Walk through the App permissions with Security',
+      'Run a small batch of migrated DAGs end to end',
+      'Review what we learned and decide on wider rollout as a group'
+    ];
+    const stepsList = document.getElementById('next-steps');
+    NEXT_STEPS.forEach((text, i) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', 'false');
+      btn.className = 'next-step flex w-full items-center gap-3 rounded-xl bg-slate-900/70 px-4 py-3 text-left text-sm text-slate-300 ring-1 ring-white/5 transition hover:ring-indigo-400/40';
+      btn.innerHTML = `<span class="step-num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-800 text-xs font-semibold text-slate-300 ring-1 ring-white/10">${i + 1}</span><span class="flex-1"></span><span class="step-tag hidden rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">Agreed</span>`;
+      btn.children[1].textContent = text;
+      btn.addEventListener('click', () => {
+        const on = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', String(on));
+        btn.classList.toggle('ring-emerald-400/40', on);
+        btn.classList.toggle('bg-emerald-500/5', on);
+        btn.querySelector('.step-tag').classList.toggle('hidden', !on);
+        const num = btn.querySelector('.step-num');
+        num.classList.toggle('bg-emerald-500', on);
+        num.classList.toggle('text-white', on);
+        renderStepsCount();
+      });
+      li.appendChild(btn);
+      stepsList.appendChild(li);
+    });
+    function renderStepsCount() {
+      const agreed = stepsList.querySelectorAll('[aria-pressed="true"]').length;
+      document.getElementById('steps-count').textContent = `${agreed} of ${NEXT_STEPS.length} agreed`;
+    }
+
+    // Slide navigation
+    const slides = document.querySelectorAll('.slide');
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const dotsEl = document.getElementById('dots');
+    slides.forEach((_, i) => {
+      const d = document.createElement('button');
+      d.className = 'dot h-2 rounded-full transition-all';
+      d.setAttribute('aria-label', `Go to slide ${i + 1}`);
+      d.addEventListener('click', () => go(i));
+      dotsEl.appendChild(d);
+    });
+    const SLIDE_IDS = ['problem', 'solution', 'journey', 'access', 'personas', 'verdict'];
+    let current = 0;
+    function go(i) {
+      current = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((s, idx) => s.setAttribute('aria-hidden', String(idx !== current)));
+      setActive(navBtns, (b) => Number(b.dataset.nav) === current, ['bg-indigo-500', 'text-white', 'shadow-sm']);
+      dotsEl.querySelectorAll('.dot').forEach((d, idx) => {
+        d.className = `dot h-2 rounded-full transition-all ${idx === current ? 'w-6 bg-indigo-400' : 'w-2 bg-slate-600 hover:bg-slate-400'}`;
+      });
+      document.getElementById('progress').style.width = `${((current + 1) / slides.length) * 100}%`;
+      document.getElementById('prev').disabled = current === 0;
+      document.getElementById('next').disabled = current === slides.length - 1;
+      if (current !== 2) stopPlay();
+      else requestAnimationFrame(drawRoute);
+      if (current !== 3) stopAccess();
+      try { history.replaceState(null, '', `#${SLIDE_IDS[current]}`); } catch (err) { /* preview frames don't allow changing the address */ }
+    }
+    navBtns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.nav))));
+    document.getElementById('prev').addEventListener('click', () => go(current - 1));
+    document.getElementById('next').addEventListener('click', () => go(current + 1));
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, textarea, [role=region]')) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') go(current + 1);
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(current - 1);
+    });
+
+    if (window.lucide) lucide.createIcons();
+    pickLayer(FAULTY);
+    problemStage.dataset.mode = document.querySelector('input[name=mode]:checked').value;
+    setView('both');
+    renderReleases();
+    selectStep(0);
+    setPersonaView('app');
+    renderStepsCount();
+    let startHash = '';
+    try { startHash = location.hash.slice(1); } catch (err) { /* no address to read */ }
+    go(Math.max(0, SLIDE_IDS.indexOf(startHash)));
+    addEventListener('load', () => {
+      drawRoute();
+      new ResizeObserver(drawRoute).observe(journeyMap);
+      document.fonts?.ready.then(drawRoute);
+      setTimeout(() => {
+        const styled = getComputedStyle(document.querySelector('header')).position === 'fixed';
+        if (!styled || !window.lucide) document.getElementById('cdn-note').style.display = 'block';
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
