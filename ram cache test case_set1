@@ -1,0 +1,9 @@
+What the plugin allows
+- By default every DAG keeps calendar dates for 24 hours (Airflow Variable calendar_cache_ttl_seconds, default 24 h).
+- A DAG can optionally set a shorter time for itself, e.g. CustomCalendarTimetable(..., cache_ttl_seconds=3600), meaning "don't give me dates older than 1 hour".
+Example
+- 9:00 am: DAG A (default 24 h) loads calendar X. Memory keeps it until 9:00 am tomorrow.
+- 11:00 am: a holiday is added to calendar X in the DB.
+- 12:00 noon: DAG B (cache_ttl_seconds=3600, 1 hour) asks for calendar X. It gets the 9:00 am dates, without the new holiday, and could run on that holiday.
+
+Feedback:remove the per-DAG override and control caching centrally:
