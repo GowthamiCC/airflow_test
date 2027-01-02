@@ -1,0 +1,64 @@
+# AutoSys timezone  ->  Airflow timezone_name (IANA)
+# Used by jil_to_dag.py for every box it converts. Change it only through a reviewed pull request.
+#
+# Rules
+#   * keys are the exact AutoSys names as written in the JIL (case matters: HongKong and Hongkong are both listed)
+#   * values must be IANA names (Region/City); the generator checks each one at start-up and stops if one is invalid
+#   * value null  = no safe mapping yet -> the box is NOT generated (MANUAL) until someone decides
+#   * a name that is not in this file at all -> MANUAL "unknown timezone"
+#
+# Source: Confluence "Time Zone" page (job counts from the AutoSys DB, Jan 2027)
+# AutoSys resolved zone (ujo_timezones) shown in the comment of each group.
+
+version: 1
+
+# Jobs with NO timezone in the JIL ran in the AutoSys scheduler's own timezone (81,229 jobs).
+# Set this to that timezone. null = leave timezone_name out of the DAG (Airflow [core] default_timezone
+# is used) and mark the box REVIEW until this is confirmed.
+default_timezone: null
+
+mappings:
+  # GMT+0BST,M3.5.0/01:00:00,M10.5.0  - UK, summer time Mar-Oct                          1,791 jobs
+  London: Europe/London                 # 1778
+  Europe/London: Europe/London          # 7
+  GB-Eire: Europe/London                # 4   (old alias)
+  GMT0BST: Europe/London                # 2
+
+  # GMT+0  - no summer time                                                              146 jobs
+  GMT: UTC                              # 138  (confirm: not meant as UK time)
+  UTC: UTC                              # 7
+  UCT: UTC                              # 1    (old alias)
+
+  # HKS-8                                                                                112 jobs
+  HongKong: Asia/Hong_Kong              # 75
+  Hongkong: Asia/Hong_Kong              # 23   (old alias)
+  Asia/Hong_Kong: Asia/Hong_Kong        # 10
+  HKST-8: Asia/Hong_Kong                # 4
+
+  # EST5EDT  - US Eastern, summer time Mar-Nov                                          97 jobs
+  US/Eastern: America/New_York          # 64   (old alias)
+  Newyork: America/New_York             # 18
+  Boston: America/New_York              # 5
+  America/New_York: America/New_York    # 4
+  NewYork: America/New_York             # 1
+  EasternTime: America/New_York         # 1
+  Toronto: America/Toronto              # 4    (same rules as New York)
+
+  # JST-9                                                                                92 jobs
+  Tokyo: Asia/Tokyo                     # 67
+  Japan: Asia/Tokyo                     # 19   (old alias)
+  Asia/Tokyo: Asia/Tokyo                # 6
+
+  # EST-10EDT,M10.1.0,M4.1.0/03:00:00  - Australian Eastern, summer time Oct-Apr         6 jobs
+  Sydney-Z: Australia/Sydney            # 6
+
+  # KST-9                                                                                4 jobs
+  Seoul: Asia/Seoul                     # 4
+
+  # IST-5:30                                                                             1 job
+  India: Asia/Kolkata                   # 1
+
+  # ---- NEEDS A DECISION (box not generated until the value is filled in) ----
+  EST: null     # 19 jobs. Not in ujo_timezones. If runs moved with US daylight saving -> America/New_York;
+                #          if fixed at UTC-5 all year -> Etc/GMT+5
+  "^": null     # 319 jobs. Not a timezone. Check what AutoSys did with these jobs (probably the server default)
