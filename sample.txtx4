@@ -1,0 +1,46 @@
+Hi team,
+
+Testing of the new CustomCalendarTimetable plugin in the EI Airflow LAB is complete. The plugin's timezone handling works well; one fix is needed in GET_RUN_DATES.
+
+1. Approved timezones (guardrail on our side)
+
+Airflow zone | AutoSys names | DST
+Europe/London | London, Europe/London, GB-Eire, GMT0BST | Yes
+UTC | GMT, UTC, UCT | No
+Asia/Hong_Kong | HongKong, Hongkong, Asia/Hong_Kong, HKST-8 | No
+America/New_York | US/Eastern, Newyork, Boston, America/New_York, NewYork, EasternTime | Yes
+America/Toronto | Toronto | Yes
+Asia/Tokyo | Tokyo, Japan, Asia/Tokyo | No
+Asia/Seoul | Seoul | No
+Australia/Sydney | Sydney-Z | Yes
+Asia/Kolkata | India | No
+
+2. Fix needed – GET_RUN_DATES
+
+Change:  calendar_date >= CURRENT_DATE
+To:      calendar_date >= CURRENT_DATE - 1
+
+Why: the function takes "today" from the DB clock (UTC). For zones behind UTC, the UTC date moves on while it is still the previous evening locally, so the local "today" is not returned and that evening's run is skipped.
+
+Impact: America/New_York and America/Toronto, 19:00–24:00 local (20:00–24:00 in summer). Runs are skipped silently – no error, no alert. The other 7 zones are not affected.
+
+Safe: the plugin already ignores dates whose run time has passed, so the extra day changes nothing for the other zones.
+
+Retest: we will rerun calendar_timezone_test; all GAP rows must show OK.
+
+3. Test evidence
+
+Timezone test (calendar_timezone_test_v1, 2 Jan 2027): 3 PASS, 4 RISK, 0 FAIL
+- tz_next_run – GAP CONFIRMED: zone on 1 Jan local, expected 2027-01-01 23:30, plugin returned 2027-01-05 23:30. All 9 approved zones OK at test time.
+- tz_function_today – GET_RUN_DATES started at 2027-01-02 (UTC) and omitted 2027-01-01, which is in the calendar.
+- tz_dst – PASS: London, New York, Toronto, Sydney stay at the same local time across the 2027 DST changes.
+- tz_cron_and_multi – PASS: cron and 06:00/18:00 follow timezone_name.
+- tz_default_invalid – PASS: None = Airflow default; invalid names rejected at DAG load.
+- tz_autosys_names / tz_coverage – all 9 approved zones accepted (raw AutoSys names are converted on our side).
+
+Full suite (calendar_plugin_full_suite, 66 tests): 52 PASS, 12 RISK, 2 SKIPPED, 0 FAIL
+- Confirmed fixes: errors contained (no scheduler crash), progressive back-off (5→10→20→40→60 min), '' = None, empty date list ignored, unknown calendar and misspelt exclude now reported (P1001), one audit row per DB fetch, '|' Variable key, no key collision, missing connection falls back to cached dates.
+- Open points (separate mail to follow): invalid global TTL stops all DAGs (TTL-04), back-off ignores a valid Variable (BO-04), calendar running out stops silently (RAM-09), memory ignores TTL / Variable changes (RAM-06, RAM-08, TTL-03), audit resource_name still uses '-', log noise.
+- Also: the zip(…, False) bug in the back-off check breaks every timetable at import; we patched it in the lab (strict=False) – please fix in your source.
+
+Please confirm the GET_RUN_DATES change and a target date.
